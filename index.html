@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VOID BREACH: Space Roguelike</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg: #070a12;
+            --panel: rgba(13, 19, 33, 0.92);
+            --accent: #00f0ff;
+            --danger: #ff3b5c;
+            --gold: #ffcc33;
+            --green: #10b981;
+            --text: #f8fafc;
+            --dim: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: var(--bg); color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden; width: 100vw; height: 100vh;
+        }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+        .overlay-screen {
+            position: fixed; inset: 0; z-index: 20;
+            background: radial-gradient(circle at 50% 25%, rgba(0, 240, 255, 0.12), rgba(7, 10, 18, 0.96) 75%);
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 20px;
+        }
+        .hidden { display: none !important; }
+
+        .top-currencies {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .curr-pill {
+            background: var(--panel); border: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 14px; border-radius: 14px; font-size: 13px; font-weight: 800;
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .hero-showcase {
+            text-align: center; margin: auto 0;
+        }
+        .sector-tag {
+            display: inline-block; background: rgba(255, 59, 92, 0.16);
+            border: 1px solid var(--danger); color: var(--danger);
+            font-size: 11px; font-weight: 900; padding: 4px 12px; border-radius: 99px;
+            letter-spacing: 1px; margin-bottom: 10px;
+        }
+        .game-title {
+            font-size: 32px; font-weight: 900; letter-spacing: 1.5px;
+            text-shadow: 0 0 24px rgba(0, 240, 255, 0.45); margin-bottom: 8px;
+        }
+        .story-brief {
+            background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.25);
+            border-radius: 18px; padding: 14px; max-width: 360px; margin: 14px auto;
+            font-size: 12px; line-height: 1.45; color: var(--dim); text-align: left;
+        }
+        .story-brief b { color: var(--accent); }
+
+        .play-btn {
+            width: 100%; max-width: 340px; margin: 0 auto; padding: 16px;
+            border: none; border-radius: 18px; font-size: 16px; font-weight: 900;
+            letter-spacing: 1px; color: #050811; cursor: pointer;
+            background: linear-gradient(90deg, #00f0ff, #00ffaa);
+            box-shadow: 0 10px 30px rgba(0, 240, 255, 0.35);
+        }
+
+        #battleHud {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+            padding: 12px 16px; pointer-events: none;
+        }
+        .hud-row {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 13px; font-weight: 800; margin-bottom: 6px;
+        }
+        .xp-track {
+            width: 100%; height: 8px; background: rgba(255,255,255,0.12);
+            border-radius: 99px; overflow: hidden; border: 1px solid rgba(0,240,255,0.3);
+        }
+        .xp-fill {
+            height: 100%; width: 0%; background: linear-gradient(90deg, #00f0ff, #38bdf8);
+            transition: width 0.15s;
+        }
+
+        .modal-backdrop {
+            position: fixed; inset: 0; z-index: 30;
+            background: rgba(4, 6, 14, 0.88); backdrop-filter: blur(8px);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .skill-card {
+            width: 100%; max-width: 340px; background: var(--panel);
+            border: 1.5px solid rgba(0, 240, 255, 0.4); border-radius: 18px;
+            padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 14px;
+            cursor: pointer; transition: transform 0.1s;
+        }
+        .skill-card:active { transform: scale(0.97); }
+        .skill-ico { font-size: 30px; width: 46px; text-align: center; }
+        .skill-info h4 { font-size: 15px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+        .skill-info p { font-size: 12px; color: var(--dim); }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="battleHud" class="hidden">
+        <div class="hud-row">
+            <span id="hudWave" style="color:var(--accent);">СЕКТОР 01 • ВОЛНА 1</span>
+            <span id="hudTimer" style="color:var(--gold);">00:00</span>
+            <span id="hudKills">💀 0</span>
+        </div>
+        <div class="hud-row" style="font-size:11px; color:var(--dim);">
+            <span id="hudLvl">УРОВЕНЬ 1</span>
+            <span id="hudHp" style="color:var(--green);">HP: 100 / 100</span>
+        </div>
+        <div class="xp-track"><div id="hudXpBar" class="xp-fill"></div></div>
+    </div>
+
+    <div id="mainMenu" class="overlay-screen">
+        <div class="top-currencies">
+            <div class="curr-pill">🔩 <span id="menuCredits">0</span></div>
+            <div class="curr-pill" style="border-color:rgba(0,240,255,0.35); color:var(--accent);">💎 <span id="menuGems">50</span></div>
+        </div>
+
+        <div class="hero-showcase">
+            <div class="sector-tag">СТАНЦИЯ «ПРОМЕТЕЙ-9» • ТРЕВОГА</div>
+            <div class="game-title">VOID BREACH</div>
+            <p style="font-size:13px; color:var(--dim);">Заброшенный орбитальный комплекс</p>
+
+            <div class="story-brief">
+                <b>📡 БОРТОВОЙ ЖУРНАЛ // СЕКТОР 01:</b><br>
+                Связь с реакторным отсеком прервалась 6 часов назад. Биосканеры фиксируют сотни агрессивных форм жизни в шлюзах. Пробейся через периметр, зачисти гнездо и доберись до главного терминала.
+            </div>
+        </div>
+
+        <div style="text-align:center;">
+            <button class="play-btn" onclick="startMission()">🚀 ВЫСАДКА В СЕКТОР 01</button>
+        </div>
+    </div>
+
+    <div id="levelUpModal" class="modal-backdrop hidden">
+        <h3 style="font-size:20px; font-weight:900; color:var(--gold); margin-bottom:4px;">⚡ НОВЫЙ УРОВЕНЬ!</h3>
+        <p style="font-size:12px; color:var(--dim); margin-bottom:16px;">Выбери улучшение боевого модуля:</p>
+        <div id="skillChoices" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
+    </div>
+
+    <div id="endModal" class="modal-backdrop hidden">
+        <div style="background:var(--panel); border:1.5px solid var(--accent); border-radius:24px; padding:24px; width:100%; max-width:330px; text-align:center;">
+            <div id="endIcon" style="font-size:48px; margin-bottom:8px;">💀</div>
+            <h3 id="endTitle" style="font-size:22px; font-weight:900; margin-bottom:6px;">СИГНАЛ ПОТЕРЯН</h3>
+            <p id="endStats" style="font-size:13px; color:var(--dim); margin-bottom:14px;">Уничтожено ксеноморфов: 0</p>
+            <div id="endReward" style="background:rgba(255,204,51,0.12); border:1px solid var(--gold); color:var(--gold); padding:10px; border-radius:14px; font-weight:900; margin-bottom:18px;">+0 🔩 кредитов</div>
+            <button class="play-btn" onclick="returnToMenu()">В АНГАР</button>
+        </div>
+    </div>
+
+    <script src="engine.js"></script>
+</body>
+</html>
