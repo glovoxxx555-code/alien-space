@@ -8,7 +8,7 @@
     <style>
         :root {
             --bg: #070a12;
-            --panel: rgba(13, 19, 33, 0.92);
+            --panel: rgba(13, 19, 33, 0.94);
             --accent: #00f0ff;
             --danger: #ff3b5c;
             --gold: #ffcc33;
@@ -26,24 +26,20 @@
 
         .overlay-screen {
             position: fixed; inset: 0; z-index: 20;
-            background: radial-gradient(circle at 50% 25%, rgba(0, 240, 255, 0.12), rgba(7, 10, 18, 0.96) 75%);
+            background: radial-gradient(circle at 50% 25%, rgba(0, 240, 255, 0.14), rgba(7, 10, 18, 0.96) 75%);
             display: flex; flex-direction: column; justify-content: space-between;
             padding: 20px;
         }
         .hidden { display: none !important; }
 
-        .top-currencies {
-            display: flex; justify-content: space-between; align-items: center; gap: 10px;
-        }
+        .top-currencies { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .curr-pill {
-            background: var(--panel); border: 1px solid rgba(255,255,255,0.1);
+            background: var(--panel); border: 1px solid rgba(255,255,255,0.12);
             padding: 8px 14px; border-radius: 14px; font-size: 13px; font-weight: 800;
             display: flex; align-items: center; gap: 6px;
         }
 
-        .hero-showcase {
-            text-align: center; margin: auto 0;
-        }
+        .hero-showcase { text-align: center; margin: auto 0; }
         .sector-tag {
             display: inline-block; background: rgba(255, 59, 92, 0.16);
             border: 1px solid var(--danger); color: var(--danger);
@@ -96,9 +92,8 @@
             width: 100%; max-width: 340px; background: var(--panel);
             border: 1.5px solid rgba(0, 240, 255, 0.4); border-radius: 18px;
             padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 14px;
-            cursor: pointer; transition: transform 0.1s;
+            cursor: pointer;
         }
-        .skill-card:active { transform: scale(0.97); }
         .skill-ico { font-size: 30px; width: 46px; text-align: center; }
         .skill-info h4 { font-size: 15px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }
         .skill-info p { font-size: 12px; color: var(--dim); }
@@ -110,7 +105,7 @@
 
     <div id="battleHud" class="hidden">
         <div class="hud-row">
-            <span id="hudWave" style="color:var(--accent);">СЕКТОР 01 • ВОЛНА 1</span>
+            <span id="hudWave" style="color:var(--accent);">ШЛЮЗОВОЙ ДОК</span>
             <span id="hudTimer" style="color:var(--gold);">00:00</span>
             <span id="hudKills">💀 0</span>
         </div>
@@ -128,37 +123,50 @@
         </div>
 
         <div class="hero-showcase">
-            <div class="sector-tag">СТАНЦИЯ «ПРОМЕТЕЙ-9» • ТРЕВОГА</div>
+            <div class="sector-tag">СТАНЦИЯ «ПРОМЕТЕЙ-9» • 4 ОТСЕКА</div>
             <div class="game-title">VOID BREACH</div>
             <p style="font-size:13px; color:var(--dim);">Заброшенный орбитальный комплекс</p>
 
             <div class="story-brief">
                 <b>📡 БОРТОВОЙ ЖУРНАЛ // СЕКТОР 01:</b><br>
-                Связь с реакторным отсеком прервалась 6 часов назад. Биосканеры фиксируют сотни агрессивных форм жизни в шлюзах. Пробейся через периметр, зачисти гнездо и доберись до главного терминала.
+                Пройди через 4 отсека станции, вскрой шлюзовые двери, собери уцелевшие дата-пады экипажа и уничтожь Матку улья в реакторном зале.
             </div>
         </div>
 
         <div style="text-align:center;">
-            <button class="play-btn" onclick="startMission()">🚀 ВЫСАДКА В СЕКТОР 01</button>
+            <button class="play-btn" onclick="startMission()">🚀 ВЫСАДКА НА СТАНЦИЮ</button>
         </div>
     </div>
 
+    <!-- ОКНО НАЙДЕННОЙ ЗАПИСКИ ЭКИПАЖА -->
+    <div id="loreModal" class="modal-backdrop hidden">
+        <div style="background:var(--panel); border:1.5px solid var(--accent); border-radius:22px; padding:22px; width:100%; max-width:340px;">
+            <div style="font-size:11px; font-weight:900; color:var(--accent); letter-spacing:1px; margin-bottom:6px;">📟 ПЕРЕХВАЧЕННЫЙ ДАТА-ПАД</div>
+            <h3 id="loreTitle" style="font-size:17px; font-weight:800; margin-bottom:10px;">Запись #01</h3>
+            <p id="loreText" style="font-size:13px; line-height:1.5; color:var(--dim); margin-bottom:16px;"></p>
+            <button class="play-btn" style="padding:12px; font-size:14px;" onclick="closeLore()">ЗАБРАТЬ ДАННЫЕ (+50 🔩)</button>
+        </div>
+    </div>
+
+    <!-- ВЫБОР НАВЫКА В БОЮ -->
     <div id="levelUpModal" class="modal-backdrop hidden">
         <h3 style="font-size:20px; font-weight:900; color:var(--gold); margin-bottom:4px;">⚡ НОВЫЙ УРОВЕНЬ!</h3>
-        <p style="font-size:12px; color:var(--dim); margin-bottom:16px;">Выбери улучшение боевого модуля:</p>
+        <p style="font-size:12px; color:var(--dim); margin-bottom:16px;">Выбери боевой модуль:</p>
         <div id="skillChoices" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
     </div>
 
+    <!-- ИТОГИ БОЯ -->
     <div id="endModal" class="modal-backdrop hidden">
         <div style="background:var(--panel); border:1.5px solid var(--accent); border-radius:24px; padding:24px; width:100%; max-width:330px; text-align:center;">
             <div id="endIcon" style="font-size:48px; margin-bottom:8px;">💀</div>
             <h3 id="endTitle" style="font-size:22px; font-weight:900; margin-bottom:6px;">СИГНАЛ ПОТЕРЯН</h3>
-            <p id="endStats" style="font-size:13px; color:var(--dim); margin-bottom:14px;">Уничтожено ксеноморфов: 0</p>
+            <p id="endStats" style="font-size:13px; color:var(--dim); margin-bottom:14px;">Уничтожено врагов: 0</p>
             <div id="endReward" style="background:rgba(255,204,51,0.12); border:1px solid var(--gold); color:var(--gold); padding:10px; border-radius:14px; font-weight:900; margin-bottom:18px;">+0 🔩 кредитов</div>
             <button class="play-btn" onclick="returnToMenu()">В АНГАР</button>
         </div>
     </div>
 
+    <script src="art.js"></script>
     <script src="engine.js"></script>
 </body>
 </html>
