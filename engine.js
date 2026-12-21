@@ -1,4 +1,4 @@
-/* === VOID BREACH: БОЕВОЙ ДВИЖОК (ЗАБРОШЕННАЯ КОСМИЧЕСКАЯ БАЗА) === */
+/* === VOID BREACH: ДВИЖОК БОЛЬШОЙ КОСМИЧЕСКОЙ БАЗЫ С ДВЕРЬМИ, ЗАПИСКАМИ И БОССОМ === */
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -11,6 +11,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+// Звуки (выстрелы, взрывы, пневматика дверей, подбор дата-пада)
 let audioCtx = null;
 function playSfx(type) {
     try {
@@ -22,46 +23,49 @@ function playSfx(type) {
 
         if (type === "shoot") {
             osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(620, t);
+            osc.frequency.setValueAtTime(640, t);
             osc.frequency.exponentialRampToValueAtTime(140, t + 0.08);
-            gain.gain.setValueAtTime(0.06, t);
+            gain.gain.setValueAtTime(0.05, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
             osc.connect(gain); gain.connect(audioCtx.destination);
             osc.start(t); osc.stop(t + 0.08);
-        } else if (type === "hit") {
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(160, t);
-            osc.frequency.exponentialRampToValueAtTime(55, t + 0.07);
-            gain.gain.setValueAtTime(0.08, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        } else if (type === "door") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(110, t);
+            osc.frequency.linearRampToValueAtTime(190, t + 0.25);
+            gain.gain.setValueAtTime(0.07, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
             osc.connect(gain); gain.connect(audioCtx.destination);
-            osc.start(t); osc.stop(t + 0.07);
+            osc.start(t); osc.stop(t + 0.28);
+        } else if (type === "boom") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(120, t);
+            osc.frequency.exponentialRampToValueAtTime(28, t + 0.35);
+            gain.gain.setValueAtTime(0.18, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.35);
         } else if (type === "gem") {
             osc.type = "sine";
             osc.frequency.setValueAtTime(880, t);
             osc.frequency.setValueAtTime(1320, t + 0.05);
-            gain.gain.setValueAtTime(0.06, t);
+            gain.gain.setValueAtTime(0.05, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
             osc.connect(gain); gain.connect(audioCtx.destination);
             osc.start(t); osc.stop(t + 0.12);
         } else if (type === "lvl") {
             osc.type = "triangle";
             osc.frequency.setValueAtTime(440, t);
-            osc.frequency.setValueAtTime(660, t + 0.1);
             osc.frequency.setValueAtTime(880, t + 0.2);
-            gain.gain.setValueAtTime(0.12, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            gain.gain.setValueAtTime(0.1, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
             osc.connect(gain); gain.connect(audioCtx.destination);
-            osc.start(t); osc.stop(t + 0.35);
+            osc.start(t); osc.stop(t + 0.32);
         }
     } catch (e) {}
 }
 
-let meta = JSON.parse(localStorage.getItem("void_breach_meta") || "null") || {
-    credits: 0,
-    gems: 50,
-    sector: 1
-};
+let meta = JSON.parse(localStorage.getItem("void_breach_meta") || "null") || { credits: 0, gems: 50, sector: 1 };
 function saveMeta() {
     localStorage.setItem("void_breach_meta", JSON.stringify(meta));
     document.getElementById("menuCredits").innerText = meta.credits.toLocaleString("ru-RU");
@@ -75,66 +79,161 @@ let kills = 0;
 let shakeTime = 0;
 
 const player = {
-    x: 0, y: 0, r: 16, angle: 0,
-    hp: 100, maxHp: 100, speed: 210,
+    x: 350, y: 350, r: 17, angle: 0, walkPhase: 0, recoil: 0, muzzleFlash: 0,
+    hp: 100, maxHp: 100, speed: 220, weaponId: "rifle",
     lvl: 1, xp: 0, nextXp: 25,
-    fireRate: 0.32, fireTimer: 0,
-    damage: 18, bulletsCount: 1, bulletSpeed: 560,
-    pierce: 0, magnet: 95, regen: 0, orbitDrones: 0
+    fireRate: 0.3, fireTimer: 0,
+    damage: 20, bulletsCount: 1, bulletSpeed: 600,
+    pierce: 0, magnet: 105, orbitDrones: 0
 };
 
+let obstacles = [];
+let doors = [];
+let dataPads = [];
+let stains = [];
 let bullets = [];
+let enemyShots = [];
 let enemies = [];
 let gems = [];
 let particles = [];
 let spawnTimer = 0;
 let bossSpawned = false;
 
-const joy = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
+// Построение большой станции из 4 отсеков (2x2) с коридорами и шлюзовыми дверями
+function buildStationMap() {
+    obstacles = [];
+    doors = [];
+    dataPads = [];
+    stains = [];
 
+    const T = 40; // толщина стен
+    // Внешний периметр базы (1600 x 1600)
+    obstacles.push({ x: 0, y: 0, w: 1600, h: T, type: "wall" });
+    obstacles.push({ x: 0, y: 1560, w: 1600, h: T, type: "wall" });
+    obstacles.push({ x: 0, y: 0, w: T, h: 1600, type: "wall" });
+    obstacles.push({ x: 1560, y: 0, w: T, h: 1600, type: "wall" });
+
+    // Внутренние переборки с проходами 140px под раздвижные двери
+    // Вертикальная стена по центру (x = 780) с двумя шлюзами (y=330..470 и y=1130..1270)
+    obstacles.push({ x: 780, y: 40, w: T, h: 290, type: "wall" });
+    obstacles.push({ x: 780, y: 470, w: T, h: 660, type: "wall" });
+    obstacles.push({ x: 780, y: 1270, w: T, h: 290, type: "wall" });
+
+    // Горизонтальная стена по центру (y = 780) с двумя шлюзами (x=330..470 и x=1130..1270)
+    obstacles.push({ x: 40, y: 780, w: 290, h: T, type: "wall" });
+    obstacles.push({ x: 470, y: 780, w: 660, h: T, type: "wall" });
+    obstacles.push({ x: 1270, y: 780, w: 290, h: T, type: "wall" });
+
+    // 4 раздвижных шлюза-двери в проходах
+    doors.push({ x: 784, y: 330, w: 32, h: 140, horiz: false, openProgress: 0, wasOpen: false, locked: false });
+    doors.push({ x: 784, y: 1130, w: 32, h: 140, horiz: false, openProgress: 0, wasOpen: false, locked: false });
+    doors.push({ x: 330, y: 784, w: 140, h: 32, horiz: true, openProgress: 0, wasOpen: false, locked: false });
+    doors.push({ x: 1130, y: 784, w: 140, h: 32, horiz: true, openProgress: 0, wasOpen: false, locked: false });
+
+    // Реакторные блоки и укрытия внутри отсеков
+    obstacles.push({ x: 220, y: 220, w: 110, h: 70, type: "reactor" });
+    obstacles.push({ x: 520, y: 500, w: 110, h: 70, type: "reactor" });
+    obstacles.push({ x: 1020, y: 250, w: 130, h: 80, type: "reactor" });
+    obstacles.push({ x: 1250, y: 480, w: 90, h: 120, type: "wall" });
+    obstacles.push({ x: 240, y: 1050, w: 120, h: 80, type: "reactor" });
+    obstacles.push({ x: 500, y: 1280, w: 120, h: 70, type: "wall" });
+    obstacles.push({ x: 1120, y: 1120, w: 140, h: 140, type: "reactor" });
+
+    // Взрывоопасные топливные бочки в отсеках
+    const barrelCoords = [[450, 260], [630, 390], [950, 410], [1180, 340], [390, 950], [620, 1180], [980, 1200], [1340, 1020]];
+    barrelCoords.forEach(([bx, by]) => {
+        obstacles.push({ x: bx, y: by, w: 34, h: 34, type: "barrel" });
+    });
+
+    // Секретные дата-пады (записки экипажа) в разных отсеках
+    dataPads.push({
+        x: 640, y: 180, read: false,
+        title: "ЗАПИСКА #01 // ИНЖЕНЕР ВАНС",
+        text: "«Шлюз в восточном крыле заклинило. Они лезут прямо из вентиляционных шахт. Если кто-то найдёт этот планшет — берите плазменный дробовик и не подпускайте плевунов близко!»"
+    });
+    dataPads.push({
+        x: 1380, y: 220, read: false,
+        title: "ЗАПИСКА #02 // ДОКТОР АРИЯ",
+        text: "«Образец X-9 вырвался из крио-капсулы. Стреляйте по красным топливным бочкам рядом с гнездом — детонация мгновенно сносит целый выводок.»"
+    });
+    dataPads.push({
+        x: 200, y: 1380, read: false,
+        title: "ЗАПИСКА #03 // КАПИТАН КЕЙН",
+        text: "«Матка улья обосновалась в юго-восточном реакторном зале. Я оставил в твоём модуле координаты арсенала. Зачисти станцию любой ценой.»"
+    });
+}
+
+// Виртуальный джойстик
+const joy = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 canvas.addEventListener("pointerdown", (e) => {
     if (gameState !== "play") return;
     if (!joy.active) {
-        joy.active = true;
-        joy.id = e.pointerId;
-        joy.sx = e.clientX;
-        joy.sy = e.clientY;
-        joy.dx = 0;
-        joy.dy = 0;
+        joy.active = true; joy.id = e.pointerId;
+        joy.sx = e.clientX; joy.sy = e.clientY; joy.dx = 0; joy.dy = 0;
     }
 });
-
 canvas.addEventListener("pointermove", (e) => {
     if (!joy.active || e.pointerId !== joy.id) return;
-    const vx = e.clientX - joy.sx;
-    const vy = e.clientY - joy.sy;
-    const dist = Math.hypot(vx, vy);
-    const maxR = 55;
+    const vx = e.clientX - joy.sx, vy = e.clientY - joy.sy;
+    const dist = Math.hypot(vx, vy), maxR = 55;
     if (dist > 0) {
         const clamped = Math.min(dist, maxR);
         joy.dx = (vx / dist) * (clamped / maxR);
         joy.dy = (vy / dist) * (clamped / maxR);
     }
 });
-
 function endJoy(e) {
-    if (joy.active && e.pointerId === joy.id) {
-        joy.active = false;
-        joy.dx = 0;
-        joy.dy = 0;
-    }
+    if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.dx = 0; joy.dy = 0; }
 }
 canvas.addEventListener("pointerup", endJoy);
 canvas.addEventListener("pointercancel", endJoy);
 
+// Столкновение круга с прямоугольником (стены и закрытые двери)
+function resolveCircleRect(cx, cy, r, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < r * r) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = r - dist;
+        return { x: cx + (dx / dist) * overlap, y: cy + (dy / dist) * overlap, hit: true };
+    }
+    return { x: cx, y: cy, hit: false };
+}
+
+function explodeBarrel(bIndex) {
+    const b = obstacles[bIndex];
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    obstacles.splice(bIndex, 1);
+    playSfx("boom");
+    shakeTime = 0.25;
+    spawnParticles(cx, cy, "#ff6b6b", 28);
+    spawnParticles(cx, cy, "#ffcc33", 20);
+
+    for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (Math.hypot(e.x - cx, e.y - cy) < 175) {
+            e.hp -= 160;
+            if (e.hp <= 0) {
+                kills += 1;
+                gems.push({ x: e.x, y: e.y, xp: e.xp });
+                stains.push({ x: e.x, y: e.y, r: e.r * 1.1, col: "rgba(16, 185, 129, 0.22)" });
+                if (e.isBoss) { enemies.splice(j, 1); finishGame(true); return; }
+                enemies.splice(j, 1);
+            }
+        }
+    }
+}
+
 const SKILL_POOL = [
-    { id: "multishot", ico: "🔫", name: "Сдвоенный ствол", desc: "+1 плазменный снаряд за залп", apply: () => { player.bulletsCount += 1; } },
-    { id: "firerate", ico: "⚡", name: "Охлаждение плазмы", desc: "+22% к скорости стрельбы", apply: () => { player.fireRate *= 0.78; } },
-    { id: "damage", ico: "🔥", name: "Перегрузка ядра", desc: "+30% к урону оружия", apply: () => { player.damage = Math.round(player.damage * 1.3); } },
-    { id: "pierce", ico: "💠", name: "Бронебойный луч", desc: "Пули пробивают +1 врага насквозь", apply: () => { player.pierce += 1; } },
-    { id: "drone", ico: "🛸", name: "Боевой дрон", desc: "Орбитальный дрон режет врагов вокруг", apply: () => { player.orbitDrones += 1; } },
-    { id: "hp", ico: "🛡️", name: "Нано-броня", desc: "+35 макс. HP и полное лечение", apply: () => { player.maxHp += 35; player.hp = player.maxHp; } },
-    { id: "speed", ico: "🥾", name: "Реактивные сопла", desc: "+18% скорости бега и магнит", apply: () => { player.speed *= 1.18; player.magnet += 45; } }
+    { id: "shotgun", ico: "💥", name: "Плазменный дробовик", desc: "Веерный залп из 4 мощных зарядов", apply: () => { player.weaponId = "shotgun"; player.bulletsCount = Math.max(4, player.bulletsCount + 2); player.fireRate = 0.45; } },
+    { id: "laser", ico: "🔮", name: "Рельсовая пушка", desc: "Сверхбыстрые лучи, пробивают 2 врагов", apply: () => { player.weaponId = "laser"; player.pierce += 2; player.bulletSpeed = 820; player.damage = Math.round(player.damage * 1.25); } },
+    { id: "firerate", ico: "⚡", name: "Охлаждение ствола", desc: "+25% к скорострельности", apply: () => { player.fireRate *= 0.75; } },
+    { id: "damage", ico: "🔥", name: "Перегрузка ядра", desc: "+35% к урону оружия", apply: () => { player.damage = Math.round(player.damage * 1.35); } },
+    { id: "drone", ico: "🛸", name: "Орбитальный дрон", desc: "Дрон-резак кружит вокруг скафандра", apply: () => { player.orbitDrones += 1; } },
+    { id: "hp", ico: "🛡️", name: "Усиление экзоброни", desc: "+40 макс. HP и полное лечение", apply: () => { player.maxHp += 40; player.hp = player.maxHp; } }
 ];
 
 function startMission() {
@@ -142,14 +241,15 @@ function startMission() {
     document.getElementById("endModal").classList.add("hidden");
     document.getElementById("battleHud").classList.remove("hidden");
 
-    player.x = 0; player.y = 0;
-    player.maxHp = 100; player.hp = 100; player.speed = 210;
+    buildStationMap();
+    player.x = 380; player.y = 380;
+    player.maxHp = 100; player.hp = 100; player.speed = 220;
     player.lvl = 1; player.xp = 0; player.nextXp = 25;
-    player.fireRate = 0.32; player.fireTimer = 0;
-    player.damage = 18; player.bulletsCount = 1;
-    player.pierce = 0; player.magnet = 95; player.orbitDrones = 0;
+    player.fireRate = 0.3; player.fireTimer = 0; player.weaponId = "rifle";
+    player.damage = 20; player.bulletsCount = 1; player.bulletSpeed = 600;
+    player.pierce = 0; player.magnet = 105; player.orbitDrones = 0;
 
-    bullets = []; enemies = []; gems = []; particles = [];
+    bullets = []; enemyShots = []; enemies = []; gems = []; particles = [];
     gameTime = 0; kills = 0; spawnTimer = 0; bossSpawned = false;
     gameState = "play";
 }
@@ -161,6 +261,13 @@ function returnToMenu() {
     gameState = "menu";
 }
 
+window.closeLore = function() {
+    document.getElementById("loreModal").classList.add("hidden");
+    meta.credits += 50;
+    saveMeta();
+    gameState = "play";
+};
+
 function triggerLevelUp() {
     gameState = "paused";
     playSfx("lvl");
@@ -169,10 +276,7 @@ function triggerLevelUp() {
     box.innerHTML = shuffled.map((s) => `
         <div class="skill-card" onclick="pickSkill('${s.id}')">
             <div class="skill-ico">${s.ico}</div>
-            <div class="skill-info">
-                <h4>${s.name}</h4>
-                <p>${s.desc}</p>
-            </div>
+            <div class="skill-info"><h4>${s.name}</h4><p>${s.desc}</p></div>
         </div>
     `).join("");
     document.getElementById("levelUpModal").classList.remove("hidden");
@@ -188,82 +292,56 @@ window.pickSkill = function(id) {
 function spawnParticles(x, y, color, count) {
     for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = 40 + Math.random() * 140;
+        const spd = 45 + Math.random() * 150;
         particles.push({
             x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-            life: 0.28 + Math.random() * 0.25, maxLife: 0.5, color, r: 2 + Math.random() * 3
+            life: 0.25 + Math.random() * 0.25, maxLife: 0.5, color, r: 2 + Math.random() * 3
         });
     }
 }
 
 function spawnEnemy(isBoss) {
-    const ang = Math.random() * Math.PI * 2;
-    const dist = Math.max(W, H) * 0.65 + 40;
-    const ex = player.x + Math.cos(ang) * dist;
-    const ey = player.y + Math.sin(ang) * dist;
-
     if (isBoss) {
         enemies.push({
-            x: ex, y: ey, r: 34, hp: 950, maxHp: 950,
-            speed: 85, dmg: 22, xp: 120, color: "#ff3b5c", isBoss: true
+            x: 1320, y: 1320, r: 38, hp: 1400, maxHp: 1400,
+            speed: 95, dmg: 24, xp: 150, kind: "boss", isBoss: true, angle: 0, shootCd: 2
         });
         return;
     }
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 360 + Math.random() * 140;
+    const ex = Math.max(80, Math.min(1520, player.x + Math.cos(ang) * dist));
+    const ey = Math.max(80, Math.min(1520, player.y + Math.sin(ang) * dist));
 
     const roll = Math.random();
-    if (roll < 0.65) {
-        enemies.push({
-            x: ex, y: ey, r: 13, hp: 24 + gameTime * 0.35, maxHp: 24 + gameTime * 0.35,
-            speed: 115 + Math.random() * 25, dmg: 10, xp: 6, color: "#10b981", isBoss: false
-        });
+    if (roll < 0.52) {
+        enemies.push({ x: ex, y: ey, r: 14, hp: 25 + gameTime * 0.3, maxHp: 25, speed: 125, dmg: 10, xp: 6, kind: "stalker", isBoss: false, angle: 0 });
+    } else if (roll < 0.8) {
+        enemies.push({ x: ex, y: ey, r: 16, hp: 36 + gameTime * 0.4, maxHp: 36, speed: 92, dmg: 12, xp: 10, kind: "spitter", isBoss: false, angle: 0, shootCd: 2.5 });
     } else {
-        enemies.push({
-            x: ex, y: ey, r: 20, hp: 65 + gameTime * 0.8, maxHp: 65 + gameTime * 0.8,
-            speed: 75, dmg: 16, xp: 15, color: "#a855f7", isBoss: false
-        });
+        enemies.push({ x: ex, y: ey, r: 22, hp: 80 + gameTime * 0.8, maxHp: 80, speed: 78, dmg: 18, xp: 16, kind: "tank", isBoss: false, angle: 0 });
     }
 }
 
 function finishGame(victory) {
     gameState = "over";
-    const reward = kills * 4 + (victory ? 250 : 0);
+    const reward = kills * 5 + (victory ? 300 : 0);
     meta.credits += reward;
     saveMeta();
 
     document.getElementById("endIcon").innerText = victory ? "🏆" : "💀";
-    document.getElementById("endTitle").innerText = victory ? "СЕКТОР ЗАЧИЩЕН!" : "СИГНАЛ ПОТЕРЯН";
+    document.getElementById("endTitle").innerText = victory ? "СТАНЦИЯ ЗАЧИЩЕНА!" : "СИГНАЛ ПОТЕРЯН";
     document.getElementById("endTitle").style.color = victory ? "#ffcc33" : "#ff3b5c";
-    document.getElementById("endStats").innerText = `Уничтожено врагов: ${kills} • Уровень: ${player.lvl}`;
+    document.getElementById("endStats").innerText = `Уничтожено ксеноморфов: ${kills} • Уровень: ${player.lvl}`;
     document.getElementById("endReward").innerText = `+${reward.toLocaleString("ru-RU")} 🔩 кредитов`;
     document.getElementById("endModal").classList.remove("hidden");
 }
 
-function drawSpaceStationFloor(camX, camY) {
-    ctx.fillStyle = "#070b14";
-    ctx.fillRect(0, 0, W, H);
-
-    const tile = 96;
-    const startX = Math.floor(camX / tile) * tile;
-    const startY = Math.floor(camY / tile) * tile;
-
-    for (let x = startX; x < camX + W + tile; x += tile) {
-        for (let y = startY; y < camY + H + tile; y += tile) {
-            const sx = x - camX;
-            const sy = y - camY;
-
-            ctx.strokeStyle = "rgba(0, 240, 255, 0.07)";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(sx + 1, sy + 1, tile - 2, tile - 2);
-
-            const hash = Math.abs(Math.sin(x * 12.9898 + y * 78.233));
-            if (hash > 0.82) {
-                ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-                ctx.fillRect(sx + 18, sy + 18, tile - 36, tile - 36);
-                ctx.strokeStyle = "rgba(255, 59, 92, 0.14)";
-                ctx.strokeRect(sx + 18, sy + 18, tile - 36, tile - 36);
-            }
-        }
-    }
+function getCurrentSectorName() {
+    if (player.x < 800 && player.y < 800) return "ОТСЕК 01 • ШЛЮЗОВОЙ ДОК";
+    if (player.x >= 800 && player.y < 800) return "ОТСЕК 02 • БИО-ЛАБОРАТОРИЯ";
+    if (player.x < 800 && player.y >= 800) return "ОТСЕК 03 • ЖИЛОЙ МОДУЛЬ";
+    return "ОТСЕК 04 • РЕАКТОРНЫЙ ЗАЛ";
 }
 
 let lastFrame = performance.now();
@@ -274,74 +352,124 @@ function loop(now) {
     if (gameState === "play") {
         gameTime += dt;
         if (shakeTime > 0) shakeTime -= dt;
+        if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 6);
+        if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt * 10);
 
-        player.x += joy.dx * player.speed * dt;
-        player.y += joy.dy * player.speed * dt;
+        // Движение десантника + анимация шага
+        const moveLen = Math.hypot(joy.dx, joy.dy);
+        if (moveLen > 0.05) {
+            player.x += joy.dx * player.speed * dt;
+            player.y += joy.dy * player.speed * dt;
+            player.walkPhase += dt * 14 * moveLen;
+        }
 
-        let nearest = null;
-        let minD = 420;
+        // Автоматическое открытие раздвижных шлюзов-дверей при подходе
+        for (const d of doors) {
+            const dcx = d.x + d.w / 2, dcy = d.y + d.h / 2;
+            const near = Math.hypot(player.x - dcx, player.y - dcy) < 115;
+            if (near && !d.locked) {
+                d.openProgress = Math.min(1, d.openProgress + dt * 3.5);
+                if (!d.wasOpen) { d.wasOpen = true; playSfx("door"); }
+            } else {
+                d.openProgress = Math.max(0, d.openProgress - dt * 2.5);
+                if (d.openProgress === 0) d.wasOpen = false;
+            }
+            if (d.openProgress < 0.7) {
+                const res = resolveCircleRect(player.x, player.y, player.r, d.x, d.y, d.w, d.h);
+                player.x = res.x; player.y = res.y;
+            }
+        }
+
+        // Столкновения игрока со стенами и препятствиями
+        for (const obs of obstacles) {
+            const res = resolveCircleRect(player.x, player.y, player.r, obs.x, obs.y, obs.w, obs.h);
+            player.x = res.x; player.y = res.y;
+        }
+
+        // Подбор секретных дата-падов с записками экипажа
+        for (const pad of dataPads) {
+            if (!pad.read && Math.hypot(player.x - pad.x, player.y - pad.y) < 34) {
+                pad.read = true;
+                joy.active = false; joy.dx = 0; joy.dy = 0;
+                gameState = "paused";
+                playSfx("lvl");
+                document.getElementById("loreTitle").innerText = pad.title;
+                document.getElementById("loreText").innerText = pad.text;
+                document.getElementById("loreModal").classList.remove("hidden");
+                break;
+            }
+        }
+
+        // Автоприцел и стрельба
+        let nearest = null, minD = 430;
         for (const e of enemies) {
             const d = Math.hypot(e.x - player.x, e.y - player.y);
             if (d < minD) { minD = d; nearest = e; }
         }
-        if (nearest) {
-            player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
-        } else if (joy.active && (joy.dx !== 0 || joy.dy !== 0)) {
-            player.angle = Math.atan2(joy.dy, joy.dx);
-        }
+        if (nearest) player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+        else if (moveLen > 0.05) player.angle = Math.atan2(joy.dy, joy.dx);
 
         player.fireTimer -= dt;
         if (player.fireTimer <= 0 && nearest) {
             player.fireTimer = player.fireRate;
+            player.recoil = 1;
+            player.muzzleFlash = 1;
             playSfx("shoot");
-            const spread = 0.14;
+            const spread = player.weaponId === "shotgun" ? 0.16 : 0.11;
             const startAng = player.angle - ((player.bulletsCount - 1) * spread) / 2;
             for (let i = 0; i < player.bulletsCount; i++) {
                 const a = startAng + i * spread;
                 bullets.push({
-                    x: player.x + Math.cos(a) * 18,
-                    y: player.y + Math.sin(a) * 18,
-                    vx: Math.cos(a) * player.bulletSpeed,
-                    vy: Math.sin(a) * player.bulletSpeed,
-                    dmg: player.damage, pierce: player.pierce, life: 1.1, hitIds: []
+                    x: player.x + Math.cos(a) * 24, y: player.y + Math.sin(a) * 24,
+                    vx: Math.cos(a) * player.bulletSpeed, vy: Math.sin(a) * player.bulletSpeed,
+                    dmg: player.damage, pierce: player.pierce, life: 1.0, hitIds: []
                 });
             }
         }
 
+        // Спавн волн и босса
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
-            spawnTimer = Math.max(0.22, 1.05 - gameTime * 0.008);
+            spawnTimer = Math.max(0.28, 1.15 - gameTime * 0.008);
             spawnEnemy(false);
         }
-        if (gameTime >= 90 && !bossSpawned) {
+        if ((gameTime >= 75 || (player.x > 900 && player.y > 900)) && !bossSpawned) {
             bossSpawned = true;
             spawnEnemy(true);
         }
 
+        // Полёт пуль, попадания в стены, бочки и врагов
         for (let i = bullets.length - 1; i >= 0; i--) {
             const b = bullets[i];
-            b.x += b.vx * dt;
-            b.y += b.vy * dt;
-            b.life -= dt;
+            b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
             if (b.life <= 0) { bullets.splice(i, 1); continue; }
 
-            for (let j = enemies.length - 1; j >= 0; j--) {
+            let hitWall = false;
+            for (let k = obstacles.length - 1; k >= 0; k--) {
+                const obs = obstacles[k];
+                if (b.x > obs.x && b.x < obs.x + obs.w && b.y > obs.y && b.y < obs.y + obs.h) {
+                    spawnParticles(b.x, b.y, "#ffcc33", 5);
+                    if (obs.type === "barrel") explodeBarrel(k);
+                    hitWall = true;
+                    break;
+                }
+            }
+            if (hitWall) { bullets.splice(i, 1); continue; }
+
+                        for (let j = enemies.length - 1; j >= 0; j--) {
                 const e = enemies[j];
                 if (b.hitIds.includes(e)) continue;
-                if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 5) {
+                if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 6) {
                     e.hp -= b.dmg;
                     b.hitIds.push(e);
                     spawnParticles(b.x, b.y, "#00f0ff", 4);
-                    playSfx("hit");
                     if (e.hp <= 0) {
                         kills += 1;
                         gems.push({ x: e.x, y: e.y, xp: e.xp });
-                        spawnParticles(e.x, e.y, e.color, e.isBoss ? 25 : 9);
-                        if (e.isBoss) {
-                            enemies.splice(j, 1);
-                            finishGame(true);
-                            return;
-                        }
+                        stains.push({ x: e.x, y: e.y, r: e.r * 1.1, col: "rgba(16, 185, 129, 0.22)" });
+                        if (stains.length > 45) stains.shift();
+                        spawnParticles(e.x, e.y, "#34d399", e.isBoss ? 30 : 10);
+                        if (e.isBoss) { enemies.splice(j, 1); finishGame(true); return; }
                         enemies.splice(j, 1);
                     }
                     if (b.pierce > 0) b.pierce -= 1;
@@ -350,57 +478,74 @@ function loop(now) {
             }
         }
 
-        if (player.orbitDrones > 0) {
-            for (let d = 0; d < player.orbitDrones; d++) {
-                const da = gameTime * 3.5 + (d * (Math.PI * 2 / player.orbitDrones));
-                const dx = player.x + Math.cos(da) * 58;
-                const dy = player.y + Math.sin(da) * 58;
-                for (let j = enemies.length - 1; j >= 0; j--) {
-                    const e = enemies[j];
-                    if (Math.hypot(dx - e.x, dy - e.y) < e.r + 10) {
-                        e.hp -= 45 * dt;
-                        if (e.hp <= 0) {
-                            kills += 1;
-                            gems.push({ x: e.x, y: e.y, xp: e.xp });
-                            spawnParticles(e.x, e.y, e.color, 8);
-                            enemies.splice(j, 1);
-                        }
+        // Враги, кислотные плевки и столкновения со стенами
+        for (const e of enemies) {
+            e.angle = Math.atan2(player.y - e.y, player.x - e.x);
+            e.x += Math.cos(e.angle) * e.speed * dt;
+            e.y += Math.sin(e.angle) * e.speed * dt;
+
+            for (const obs of obstacles) {
+                const res = resolveCircleRect(e.x, e.y, e.r, obs.x, obs.y, obs.w, obs.h);
+                e.x = res.x; e.y = res.y;
+            }
+
+            if (e.kind === "spitter" || e.isBoss) {
+                e.shootCd -= dt;
+                if (e.shootCd <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < 380) {
+                    e.shootCd = e.isBoss ? 1.8 : 3.2;
+                    enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(e.angle) * 260, vy: Math.sin(e.angle) * 260, life: 1.6 });
+                }
+            }
+
+            if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
+                player.hp -= e.dmg * dt;
+                shakeTime = 0.08;
+                if (player.hp <= 0) { player.hp = 0; finishGame(false); return; }
+            }
+        }
+
+        // Кислотные снаряды плевунов
+        for (let i = enemyShots.length - 1; i >= 0; i--) {
+            const s = enemyShots[i];
+            s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+            if (s.life <= 0) { enemyShots.splice(i, 1); continue; }
+            if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 6) {
+                player.hp -= 12;
+                shakeTime = 0.1;
+                enemyShots.splice(i, 1);
+                if (player.hp <= 0) { player.hp = 0; finishGame(false); return; }
+            }
+        }
+
+        // Орбитальные дроны
+        for (let d = 0; d < player.orbitDrones; d++) {
+            const da = gameTime * 3.8 + (d * (Math.PI * 2 / player.orbitDrones));
+            const dx = player.x + Math.cos(da) * 62, dy = player.y + Math.sin(da) * 62;
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const e = enemies[j];
+                if (Math.hypot(dx - e.x, dy - e.y) < e.r + 10) {
+                    e.hp -= 50 * dt;
+                    if (e.hp <= 0) {
+                        kills += 1; gems.push({ x: e.x, y: e.y, xp: e.xp });
+                        if (e.isBoss) { enemies.splice(j, 1); finishGame(true); return; }
+                        enemies.splice(j, 1);
                     }
                 }
             }
         }
 
-        for (const e of enemies) {
-            const ang = Math.atan2(player.y - e.y, player.x - e.x);
-            e.x += Math.cos(ang) * e.speed * dt;
-            e.y += Math.sin(ang) * e.speed * dt;
-
-            if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
-                player.hp -= e.dmg * dt;
-                shakeTime = 0.08;
-                if (player.hp <= 0) {
-                    player.hp = 0;
-                    finishGame(false);
-                    return;
-                }
-            }
-        }
-
+        // Сбор кристаллов опыта
         for (let i = gems.length - 1; i >= 0; i--) {
             const g = gems[i];
             const dist = Math.hypot(player.x - g.x, player.y - g.y);
             if (dist < player.magnet) {
                 const a = Math.atan2(player.y - g.y, player.x - g.x);
-                g.x += Math.cos(a) * 340 * dt;
-                g.y += Math.sin(a) * 340 * dt;
+                g.x += Math.cos(a) * 360 * dt; g.y += Math.sin(a) * 360 * dt;
             }
             if (dist < player.r + 10) {
-                player.xp += g.xp;
-                gems.splice(i, 1);
-                playSfx("gem");
+                player.xp += g.xp; gems.splice(i, 1); playSfx("gem");
                 if (player.xp >= player.nextXp) {
-                    player.xp -= player.nextXp;
-                    player.lvl += 1;
+                    player.xp -= player.nextXp; player.lvl += 1;
                     player.nextXp = Math.round(player.nextXp * 1.35);
                     triggerLevelUp();
                 }
@@ -413,6 +558,7 @@ function loop(now) {
             if (p.life <= 0) particles.splice(i, 1);
         }
 
+        // HUD
         const mins = String(Math.floor(gameTime / 60)).padStart(2, "0");
         const secs = String(Math.floor(gameTime % 60)).padStart(2, "0");
         document.getElementById("hudTimer").innerText = `${mins}:${secs}`;
@@ -420,15 +566,34 @@ function loop(now) {
         document.getElementById("hudLvl").innerText = `УРОВЕНЬ ${player.lvl}`;
         document.getElementById("hudHp").innerText = `HP: ${Math.ceil(player.hp)} / ${player.maxHp}`;
         document.getElementById("hudXpBar").style.width = `${Math.min(100, (player.xp / player.nextXp) * 100)}%`;
-        document.getElementById("hudWave").innerText = bossSpawned ? "⚠️ БОСС СЕКТОРА!" : `СЕКТОР 01 • ВОЛНА ${Math.floor(gameTime / 20) + 1}`;
+        document.getElementById("hudWave").innerText = bossSpawned ? "⚠️ МАТКА УЛЬЯ АКТИВНА!" : getCurrentSectorName();
     }
 
-    const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * 8 : 0;
-    const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * 8 : 0;
+    // ОТРИСОВКА КАДРА
+    const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * 9 : 0;
+    const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * 9 : 0;
     const camX = player.x - W / 2 + shakeX;
     const camY = player.y - H / 2 + shakeY;
 
-    drawSpaceStationFloor(camX, camY);
+    ctx.fillStyle = "#050811";
+    ctx.fillRect(0, 0, W, H);
+    if (window.VoidArt) {
+        const pat = ctx.createPattern(VoidArt.floorCanvas, "repeat");
+        ctx.save();
+        ctx.translate(-camX, -camY);
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, 1600, 1600);
+        ctx.restore();
+    }
+
+    for (const s of stains) {
+        ctx.fillStyle = s.col;
+        ctx.beginPath(); ctx.arc(s.x - camX, s.y - camY, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (window.VoidArt) {
+        for (const pad of dataPads) VoidArt.drawDataPad(ctx, pad, camX, camY, gameTime);
+    }
 
     for (const g of gems) {
         const sx = g.x - camX, sy = g.y - camY;
@@ -439,25 +604,22 @@ function loop(now) {
         ctx.closePath(); ctx.fill();
     }
 
-    for (const e of enemies) {
-        const sx = e.x - camX, sy = e.y - camY;
-        ctx.fillStyle = e.color;
-        ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = e.isBoss ? 3 : 1.5; ctx.stroke();
-
-        if (e.isBoss) {
-            ctx.fillStyle = "rgba(0,0,0,0.6)";
-            ctx.fillRect(sx - 40, sy - e.r - 14, 80, 7);
-            ctx.fillStyle = "#ff3b5c";
-            ctx.fillRect(sx - 40, sy - e.r - 14, 80 * (e.hp / e.maxHp), 7);
-        }
+    if (window.VoidArt) {
+        for (const d of doors) VoidArt.drawBlastDoor(ctx, d, camX, camY);
+        for (const obs of obstacles) VoidArt.drawObstacle(ctx, obs, camX, camY);
     }
 
-    ctx.fillStyle = "#00f0ff";
+    for (const e of enemies) {
+        if (window.VoidArt) VoidArt.drawAlien(ctx, e.x - camX, e.y - camY, e, gameTime);
+    }
+
+    ctx.fillStyle = player.weaponId === "laser" ? "#c084fc" : (player.weaponId === "shotgun" ? "#fbbf24" : "#00f0ff");
     for (const b of bullets) {
-        ctx.beginPath();
-        ctx.arc(b.x - camX, b.y - camY, 4.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x - camX, b.y - camY, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#84cc16";
+    for (const s of enemyShots) {
+        ctx.beginPath(); ctx.arc(s.x - camX, s.y - camY, 6, 0, Math.PI * 2); ctx.fill();
     }
 
     for (const p of particles) {
@@ -467,34 +629,49 @@ function loop(now) {
     }
     ctx.globalAlpha = 1;
 
-    if (gameState !== "menu") {
+    if (gameState !== "menu" && window.VoidArt) {
         const px = player.x - camX, py = player.y - camY;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(player.angle);
-        ctx.fillStyle = "#38bdf8";
-        ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(4, -7, 8, 14);
-        ctx.fillStyle = "#00f0ff";
-        ctx.fillRect(10, 3, 14, 5);
-        ctx.restore();
+        VoidArt.drawMarine(ctx, px, py, player.angle, player.walkPhase, player.recoil, player.weaponId);
 
         for (let d = 0; d < player.orbitDrones; d++) {
-            const da = gameTime * 3.5 + (d * (Math.PI * 2 / player.orbitDrones));
-            const dx = px + Math.cos(da) * 58;
-            const dy = py + Math.sin(da) * 58;
+            const da = gameTime * 3.8 + (d * (Math.PI * 2 / player.orbitDrones));
             ctx.fillStyle = "#ffcc33";
-            ctx.beginPath(); ctx.arc(dx, dy, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(px + Math.cos(da) * 62, py + Math.sin(da) * 62, 7, 0, Math.PI * 2); ctx.fill();
         }
+
+        VoidArt.drawLighting(ctx, px, py, player.angle, W, H, player.muzzleFlash);
+
+        // Мини-радар станции
+        const mapSize = 86, mx = W - mapSize - 14, my = 68;
+        ctx.fillStyle = "rgba(7, 11, 20, 0.82)";
+        ctx.fillRect(mx, my, mapSize, mapSize);
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(mx, my, mapSize, mapSize);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.4)";
+        ctx.fillRect(mx + mapSize / 2 - 1, my, 2, mapSize);
+        ctx.fillRect(mx, my + mapSize / 2 - 1, mapSize, 2);
+        for (const pad of dataPads) {
+            if (!pad.read) {
+                ctx.fillStyle = "#00f0ff";
+                ctx.fillRect(mx + (pad.x / 1600) * mapSize - 2, my + (pad.y / 1600) * mapSize - 2, 4, 4);
+            }
+        }
+        for (const e of enemies) {
+            ctx.fillStyle = e.isBoss ? "#ffcc33" : "#ff3b5c";
+            const sz = e.isBoss ? 5 : 2.5;
+            ctx.fillRect(mx + (e.x / 1600) * mapSize - sz / 2, my + (e.y / 1600) * mapSize - sz / 2, sz, sz);
+        }
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(mx + (player.x / 1600) * mapSize, my + (player.y / 1600) * mapSize, 3.2, 0, Math.PI * 2);
+        ctx.fill();
     }
 
     if (joy.active && gameState === "play") {
         ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(joy.sx, joy.sy, 55, 0, Math.PI * 2); ctx.stroke();
-
         ctx.fillStyle = "rgba(0, 240, 255, 0.55)";
         ctx.beginPath(); ctx.arc(joy.sx + joy.dx * 55, joy.sy + joy.dy * 55, 22, 0, Math.PI * 2); ctx.fill();
     }
