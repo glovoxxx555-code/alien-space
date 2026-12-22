@@ -1,4 +1,4 @@
-/* === VOID BREACH 3D: ПОЛНЫЙ ПРОВЕРЕННЫЙ ДВИЖОК (ЧАСТЬ 1) === */
+/* === VOID BREACH 3D: ПОЛНЫЙ ПРОВЕРЕННЫЙ ENGINE.JS (ЧАСТЬ 1) === */
 let W = window.innerWidth, H = window.innerHeight;
 window.addEventListener("resize", () => { W = window.innerWidth; H = window.innerHeight; });
 
@@ -82,7 +82,7 @@ const BASE_TOP_Z = 76;
 const HIVE_TOP_Z = 148;
 
 const player = {
-    x: 90, z: 22, vx: 0, vz: 0, r: 1.6, angle: Math.PI / 2, walkPhase: 0,
+    x: 90, z: 22, vx: 0, vz: 0, r: 2.6, angle: Math.PI / 2, walkPhase: 0,
     muzzleFlash: 0, kbX: 0, kbZ: 0, hitFlash: 0, mesh: null,
     hp: 100, maxHp: 100, speed: 22, weaponId: "minigun",
     lvl: 1, xp: 0, nextXp: 40,
@@ -99,7 +99,7 @@ let bossSpawned = false;
 
 const bulletGeo = new THREE.SphereGeometry(0.42, 8, 8);
 const partGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
-/* === VOID BREACH 3D: ПОСТРОЕНИЕ МИРА, МЕНЮ И СОХРАНЕНИЯ (ЧАСТЬ 2) === */
+/* === VOID BREACH 3D: ПОСТРОЕНИЕ 3D-МИРА, ФАУНА И МЕНЮ (ЧАСТЬ 2) === */
 function clear3DEntities() {
     if (!window.VoidArt) return;
     if (player.mesh) { VoidArt.scene.remove(player.mesh); player.mesh = null; }
@@ -119,6 +119,7 @@ function buildWorld() {
     worldObjects.push({ x: 0, y: 0, w: T, h: 220, solid: true });
     worldObjects.push({ x: 176, y: 0, w: T, h: 220, solid: true });
 
+    // 3D-деревья, скалы и 3D-бункеры в джунглях
     const jungleItems = [
         { x: 26, y: 20, w: 5, h: 5, kind: "tree", solid: true },
         { x: 144, y: 18, w: 5, h: 5, kind: "tree", solid: true },
@@ -126,13 +127,14 @@ function buildWorld() {
         { x: 122, y: 40, w: 5, h: 5, kind: "tree", solid: true },
         { x: 24, y: 56, w: 5, h: 5, kind: "tree", solid: true },
         { x: 146, y: 54, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 64, y: 28, w: 5, h: 5, kind: "rock", solid: true },
-        { x: 110, y: 30, w: 5, h: 5, kind: "rock", solid: true },
-        { x: 60, y: 58, w: 6, h: 5, kind: "rock", solid: true },
-        { x: 114, y: 58, w: 6, h: 5, kind: "rock", solid: true }
+        { x: 64, y: 28, w: 6, h: 5, kind: "rock", solid: true },
+        { x: 110, y: 30, w: 6, h: 5, kind: "rock", solid: true },
+        { x: 52, y: 56, w: 12, h: 9, kind: "bunker", solid: true },
+        { x: 116, y: 56, w: 12, h: 9, kind: "bunker", solid: true }
     ];
     jungleItems.forEach(o => worldObjects.push(o));
 
+    // Стены базы и раздвижные 3D-ворота
     worldObjects.push({ x: 4, y: BASE_TOP_Z, w: 77, h: 4.5, solid: true, outer: true });
     worldObjects.push({ x: 99, y: BASE_TOP_Z, w: 77, h: 4.5, solid: true, outer: true });
     doors.push({ x: 81, y: BASE_TOP_Z + 0.5, w: 18, h: 3.5, openProgress: 0, wasOpen: false });
@@ -141,6 +143,7 @@ function buildWorld() {
     worldObjects.push({ x: 99, y: HIVE_TOP_Z, w: 77, h: 4, solid: true });
     doors.push({ x: 81, y: HIVE_TOP_Z + 0.4, w: 18, h: 3.2, openProgress: 0, wasOpen: false });
 
+    // 3D-реакторы, переборки и взрывные бочки внутри базы
     worldObjects.push({ x: 26, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
     worldObjects.push({ x: 142, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
     worldObjects.push({ x: 46, y: 116, w: 18, h: 4, solid: true });
@@ -157,17 +160,18 @@ function buildWorld() {
         if (gameState !== "menu") player.mesh = VoidArt.createActorMesh("marine", 7.2);
     }
 
+    // Лесные звери и птеродактили прямо на маршруте игрока
     const faunaList = [
-        { x: 56, z: 22, key: "beast", flying: false, speed: 8, dmg: 14 },
-        { x: 122, z: 24, key: "beast", flying: false, speed: 9, dmg: 14 },
-        { x: 42, z: 58, key: "beast", flying: false, speed: 9.5, dmg: 16 },
-        { x: 72, z: 40, key: "flyer", flying: true, speed: 11, dmg: 8 },
-        { x: 115, z: 42, key: "flyer", flying: true, speed: 9.5, dmg: 8 }
+        { x: 78, z: 32, key: "beast", flying: false, speed: 8.5, dmg: 14 },
+        { x: 102, z: 36, key: "beast", flying: false, speed: 9.2, dmg: 14 },
+        { x: 84, z: 54, key: "beast", flying: false, speed: 9.8, dmg: 16 },
+        { x: 82, z: 38, key: "flyer", flying: true, speed: 11, dmg: 8 },
+        { x: 98, z: 46, key: "flyer", flying: true, speed: 9.5, dmg: 8 }
     ];
     faunaList.forEach(f => {
         const mesh = window.VoidArt ? VoidArt.createActorMesh(f.key, f.flying ? 7.5 : 6.8) : null;
         enemies.push({
-            x: f.x, z: f.z, r: 2.0, hp: 65, maxHp: 65,
+            x: f.x, z: f.z, r: 2.2, hp: 65, maxHp: 65,
             speed: f.speed, dmg: f.dmg, xp: 15, kind: f.key,
             isFauna: true, flying: f.flying, mesh,
             angle: Math.random() * Math.PI * 2, wanderTimer: 1 + Math.random() * 2,
@@ -211,7 +215,7 @@ window.updateSettings = function() {
 window.closeSettings = function() { document.getElementById("settingsModal").classList.add("hidden"); };
 window.openPauseMenu = function() { if (gameState === "play") { gameState = "paused"; document.getElementById("pauseModal").classList.remove("hidden"); } };
 window.resumeGame = function() { document.getElementById("pauseModal").classList.add("hidden"); gameState = "play"; };
-/* === VOID BREACH 3D: СОХРАНЕНИЯ, УПРАВЛЕНИЕ И 3D-ЦИКЛ (ЧАСТЬ 3) === */
+/* === VOID BREACH 3D: СОХРАНЕНИЯ, УПРАВЛЕНИЕ И СПАВН (ЧАСТЬ 3А) === */
 window.openSaveModal = function(mode) {
     document.getElementById("saveModalTitle").innerText = mode === "save" ? "💾 СОХРАНИТЬ ИГРУ" : "📂 ЗАГРУЗИТЬ ИГРУ";
     const box = document.getElementById("saveSlotsList");
@@ -383,7 +387,7 @@ function spawnEnemy(isBoss) {
     const isTank = Math.random() > 0.68;
     const key = isTank ? "tank" : "stalker";
     const mesh = window.VoidArt ? VoidArt.createActorMesh(key, isTank ? 8.2 : 6.4) : null;
-    enemies.push({ x: ex, z: ez, r: isTank ? 2.4 : 1.6, hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32, speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10, kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
+    enemies.push({ x: ex, z: ez, r: isTank ? 2.6 : 2.0, hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32, speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10, kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
 }
 
 function finishGame(victory) {
@@ -399,7 +403,7 @@ function finishGame(victory) {
 }
 
 buildWorld();
-
+/* === VOID BREACH 3D: ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ И АНИМАЦИИ (ЧАСТЬ 3Б) === */
 let lastFrame = performance.now();
 function loop(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
@@ -621,8 +625,7 @@ function loop(now) {
             p.mesh.position.x += p.vx * dt;
             p.mesh.position.y = Math.max(0.2, p.mesh.position.y + p.vy * dt);
             p.mesh.position.z += p.vz * dt;
-            p.vy -= 25 * dt;
-            p.life -= dt;
+            p.vy -= 25 * dt; p.life -= dt;
             if (p.life <= 0) { VoidArt.fxGroup.remove(p.mesh); particles.splice(i, 1); }
         }
 
