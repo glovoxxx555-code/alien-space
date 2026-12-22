@@ -1,4 +1,4 @@
-/* === VOID BREACH 3D: THREE.JS СЦЕНА, ТВОИ HD-ТЕКСТУРЫ НА 3D-ПОЛАХ И ХРОМАКЕЙ-СПРАЙТЫ === */
+/* === VOID BREACH 3D: ПОЛНЫЙ ПРОВЕРЕННЫЙ ART.JS (ЧАСТЬ 1) === */
 window.VoidArt = (function() {
     const canvas = document.getElementById("gameCanvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -8,8 +8,8 @@ window.VoidArt = (function() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x070c0a);
-    scene.fog = new THREE.FogExp2(0x070c0a, 0.0085);
+    scene.background = new THREE.Color(0x0b1219);
+    scene.fog = new THREE.FogExp2(0x0b1219, 0.0055);
 
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 400);
     camera.position.set(0, 46, 40);
@@ -20,10 +20,11 @@ window.VoidArt = (function() {
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const hemiLight = new THREE.HemisphereLight(0x88ccaa, 0x111822, 0.85);
+    // Сбалансированное 3D-освещение (никакой черноты внутри базы)
+    const hemiLight = new THREE.HemisphereLight(0xbbe0ff, 0x263345, 1.15);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xdff5ff, 1.15);
+    const dirLight = new THREE.DirectionalLight(0xf0f8ff, 1.2);
     dirLight.position.set(35, 75, 40);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
@@ -38,12 +39,12 @@ window.VoidArt = (function() {
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    const playerLight = new THREE.PointLight(0x00f0ff, 1.4, 38);
+    const playerLight = new THREE.PointLight(0x38bdf8, 2.0, 52);
     scene.add(playerLight);
-    const muzzleLight = new THREE.PointLight(0xffaa33, 0, 28);
+    const muzzleLight = new THREE.PointLight(0xffaa33, 0, 34);
     scene.add(muzzleLight);
 
-    // Загрузка 5 спрайт-листов с чистым вырезанием зелёного хромакея (#00FF00)
+    // Точная нарезка 4 кадров по прозрачным промежуткам (убирает кусок костюма/огня сбоку!)
     const SPRITE_FRAMES = {};
     function loadChromaSheet(key, src, cols) {
         const img = new Image();
@@ -57,28 +58,56 @@ window.VoidArt = (function() {
 
             const imgData = octx.getImageData(0, 0, w, h);
             const d = imgData.data;
-            for (let i = 0; i < d.length; i += 4) {
-                const r = d[i], g = d[i + 1], b = d[i + 2];
-                if (g > 110 && g > r * 1.35 && g > b * 1.35) {
-                    d[i + 3] = 0;
-                } else if (g > r * 1.15 && g > b * 1.15) {
-                    d[i + 1] = Math.min(g, Math.max(r, b));
+            const colOpaque = new Uint8Array(w);
+
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const idx = (y * w + x) * 4;
+                    const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+                    if (g > 105 && g > r * 1.3 && g > b * 1.3) {
+                        d[idx + 3] = 0;
+                    } else {
+                        if (g > r * 1.12 && g > b * 1.12) d[idx + 1] = Math.min(g, Math.max(r, b));
+                        if (d[idx + 3] > 40) colOpaque[x] = 1;
+                    }
                 }
             }
             octx.putImageData(imgData, 0, 0);
 
-            const fw = Math.floor(w / cols);
+            const bounds = [];
+            let inChar = false, startX = 0;
+            for (let x = 0; x < w; x++) {
+                if (colOpaque[x] && !inChar) { inChar = true; startX = x; }
+                else if (!colOpaque[x] && inChar) {
+                    inChar = false;
+                    if (x - startX > 16) bounds.push([startX, x]);
+                }
+            }
+            if (inChar && w - startX > 16) bounds.push([startX, w]);
+
             const textures = [];
+            const cellW = Math.floor(w / cols);
             for (let c = 0; c < cols; c++) {
                 const fc = document.createElement("canvas");
-                fc.width = fw; fc.height = h;
-                fc.getContext("2d").drawImage(off, c * fw, 0, fw, h, 0, 0, fw, h);
+                fc.width = cellW; fc.height = h;
+                const fctx = fc.getContext("2d");
+
+                if (bounds.length === cols) {
+                    const [bx1, bx2] = bounds[c];
+                    const bw = bx2 - bx1;
+                    const drawW = Math.min(cellW, bw);
+                    const destX = Math.floor((cellW - drawW) / 2);
+                    fctx.drawImage(off, bx1, 0, bw, h, destX, 0, drawW, h);
+                } else {
+                    fctx.drawImage(off, c * cellW, 0, cellW, h, 0, 0, cellW, h);
+                }
+
                 const tex = new THREE.CanvasTexture(fc);
                 tex.magFilter = THREE.LinearFilter;
                 tex.minFilter = THREE.LinearFilter;
                 textures.push(tex);
             }
-            SPRITE_FRAMES[key] = { frames: textures, aspect: fw / h };
+            SPRITE_FRAMES[key] = { frames: textures, aspect: cellW / h };
         };
         img.src = src;
     }
@@ -88,13 +117,45 @@ window.VoidArt = (function() {
     loadChromaSheet("flyer", "flyer_anim.png", 4);
     loadChromaSheet("stalker", "stalker_anim.png", 4);
     loadChromaSheet("tank", "tank_anim.png", 4);
-    // Натягиваем твои HD-текстуры (pandora_ground.png, base_floor.png, hive_floor.png) на 3D-полы и стены
+    // Детализированные текстуры для 3D-скал, коры, листвы, бетона и металла
+    function makeDetailTex(kind) {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const g = c.getContext("2d");
+        if (kind === "rock") {
+            g.fillStyle = "#3b4248"; g.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 180; i++) {
+                g.fillStyle = i % 2 === 0 ? "#292e33" : "#525b63";
+                g.fillRect((i * 53) % 250, (i * 97) % 250, 10 + (i % 14), 8 + (i % 10));
+            }
+        } else if (kind === "leaf") {
+            g.fillStyle = "#183d23"; g.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 220; i++) {
+                g.fillStyle = i % 3 === 0 ? "#286138" : (i % 3 === 1 ? "#112e1a" : "#347846");
+                g.beginPath(); g.ellipse((i * 67) % 256, (i * 113) % 256, 12, 5, i, 0, Math.PI * 2); g.fill();
+            }
+        } else if (kind === "bark") {
+            g.fillStyle = "#422d1f"; g.fillRect(0, 0, 256, 256);
+            g.fillStyle = "#26180f";
+            for (let x = 0; x < 256; x += 14) g.fillRect(x, 0, 5, 256);
+        } else {
+            g.fillStyle = "#2e3b4e"; g.fillRect(0, 0, 256, 256);
+            g.strokeStyle = "#17202e"; g.lineWidth = 4;
+            g.strokeRect(4, 4, 120, 120); g.strokeRect(132, 4, 120, 120);
+            g.strokeRect(4, 132, 120, 120); g.strokeRect(132, 132, 120, 120);
+            g.fillStyle = "#52637a";
+            for (let y = 20; y < 240; y += 32) g.fillRect(16, y, 96, 6);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+
     const texLoader = new THREE.TextureLoader();
     function makeSurfaceTex(type) {
         const file = type === "jungle" ? "pandora_ground.png" : (type === "hive" ? "hive_floor.png" : "base_floor.png");
         const tex = texLoader.load(file);
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
         return tex;
     }
 
@@ -109,7 +170,10 @@ window.VoidArt = (function() {
             const tex = makeSurfaceTex(type);
             tex.repeat.set(rx, rz);
             const geo = new THREE.PlaneGeometry(180, len);
-            const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: type === "jungle" ? 0.05 : 0.35 });
+            const mat = new THREE.MeshStandardMaterial({
+                map: tex, roughness: 0.78, metalness: type === "jungle" ? 0.05 : 0.2,
+                emissive: type === "jungle" ? 0x050a06 : 0x162234, emissiveIntensity: 0.65
+            });
             const mesh = new THREE.Mesh(geo, mat);
             mesh.rotation.x = -Math.PI / 2;
             mesh.position.set(90, 0, zStart + len / 2);
@@ -121,70 +185,90 @@ window.VoidArt = (function() {
         addFloor("base", baseTopZ, hiveTopZ, 14, 6);
         addFloor("hive", hiveTopZ, 220, 14, 6);
 
-        const wallTex = makeSurfaceTex("base");
-        wallTex.repeat.set(4, 1);
-        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x64748b, roughness: 0.5, metalness: 0.6 });
-        const trimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.9 });
-        const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e462a, roughness: 0.8 });
-        const rockMat = new THREE.MeshStandardMaterial({ color: 0x3b4248, roughness: 0.9 });
+        // Прожекторы освещения в отсеках базы
+        [[45, 95, 0x38bdf8], [135, 95, 0x38bdf8], [90, 125, 0xfbbf24], [45, 175, 0x4ade80], [135, 175, 0x4ade80]].forEach(([lx, lz, col]) => {
+            const pl = new THREE.PointLight(col, 1.6, 56);
+            pl.position.set(lx, 12, lz);
+            worldGroup.add(pl);
+        });
+
+        const metalTex = makeDetailTex("metal");
+        const wallMat = new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.45, metalness: 0.55 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.5 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35 });
+        const trunkMat = new THREE.MeshStandardMaterial({ map: makeDetailTex("bark"), roughness: 0.9 });
+        const leafMat = new THREE.MeshStandardMaterial({ map: makeDetailTex("leaf"), roughness: 0.8 });
+        const rockMat = new THREE.MeshStandardMaterial({ map: makeDetailTex("rock"), roughness: 0.85 });
         const barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.5 });
-        const reactorMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0088aa, emissiveIntensity: 0.8 });
+        const reactorMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00aaff, emissiveIntensity: 1.0 });
 
         for (const obj of worldObjects) {
-            const cx = obj.x + obj.w / 2;
-            const cz = obj.y + obj.h / 2;
+            const cx = obj.x + obj.w / 2, cz = obj.y + obj.h / 2;
             const group = new THREE.Group();
             group.position.set(cx, 0, cz);
 
             if (obj.kind === "tree") {
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, 5, 8), trunkMat);
-                trunk.position.y = 2.5; trunk.castShadow = true; trunk.receiveShadow = true;
-                const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(4.2, 1), leafMat);
-                crown1.position.y = 6.5; crown1.scale.set(1.2, 0.7, 1.2); crown1.castShadow = true;
-                const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(3.0, 1), leafMat);
-                crown2.position.set(1.5, 8.2, -1); crown2.castShadow = true;
-                group.add(trunk, crown1, crown2);
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.8, 6.5, 10), trunkMat);
+                trunk.position.y = 3.25; trunk.castShadow = true; trunk.receiveShadow = true;
+                group.add(trunk);
+                [[0, 6.8, 0, 4.4, 2.2], [-1.8, 7.6, 1.2, 3.2, 1.8], [1.9, 7.4, -1.0, 3.4, 1.9], [0.2, 8.9, 0.3, 2.8, 1.6]].forEach(([lx, ly, lz, rx, ry]) => {
+                    const cr = new THREE.Mesh(new THREE.SphereGeometry(rx, 10, 8), leafMat);
+                    cr.position.set(lx, ly, lz); cr.scale.set(1, ry / rx, 1);
+                    cr.castShadow = true; cr.receiveShadow = true;
+                    group.add(cr);
+                });
             } else if (obj.kind === "rock") {
-                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(obj.w * 0.48, 0), rockMat);
-                rock.position.y = obj.h * 0.3; rock.scale.set(1, 0.75, 1);
-                rock.castShadow = true; rock.receiveShadow = true;
-                group.add(rock);
+                [[0, 1.6, 0, 2.6], [-1.8, 1.1, 1.1, 1.8], [1.7, 1.0, -0.8, 1.6]].forEach(([rx, ry, rz, rad]) => {
+                    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), rockMat);
+                    rk.position.set(rx, ry, rz); rk.scale.set(1.2, 0.75, 1.0);
+                    rk.castShadow = true; rk.receiveShadow = true;
+                    group.add(rk);
+                });
             } else if (obj.kind === "barrel") {
-                const b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 12), barrelMat);
-                b.position.y = 1.6; b.castShadow = true; b.receiveShadow = true;
-                const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.34, 0.6, 12), trimMat);
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 14), barrelMat);
+                b.position.y = 1.6; b.castShadow = true;
+                const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.6, 14), trimMat);
                 stripe.position.y = 1.8;
                 group.add(b, stripe);
             } else if (obj.kind === "reactor") {
-                const base = new THREE.Mesh(new THREE.BoxGeometry(obj.w, 1.5, obj.h), wallMat);
-                base.position.y = 0.75; base.castShadow = true; base.receiveShadow = true;
-                const core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 6, 16), reactorMat);
-                core.position.y = 3.8;
-                const top = new THREE.Mesh(new THREE.BoxGeometry(obj.w * 0.9, 1.2, obj.h * 0.9), wallMat);
-                top.position.y = 7.2; top.castShadow = true;
+                const base = new THREE.Mesh(new THREE.BoxGeometry(obj.w, 1.6, obj.h), wallMat);
+                base.position.y = 0.8; base.castShadow = true;
+                const core = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 6.2, 16), reactorMat);
+                core.position.y = 4.0;
+                const top = new THREE.Mesh(new THREE.BoxGeometry(obj.w * 0.92, 1.4, obj.h * 0.92), roofMat);
+                top.position.y = 7.4; top.castShadow = true;
                 group.add(base, core, top);
+            } else if (obj.kind === "bunker") {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(obj.w, 5.5, obj.h), wallMat);
+                body.position.y = 2.75; body.castShadow = true; body.receiveShadow = true;
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(obj.w - 1.2, 1.8, obj.h - 1.2), roofMat);
+                roof.position.y = 6.2; roof.castShadow = true;
+                const visor = new THREE.Mesh(new THREE.BoxGeometry(obj.w * 0.7, 0.6, obj.h + 0.3), reactorMat);
+                visor.position.y = 3.6;
+                group.add(body, roof, visor);
             } else {
-                const h = obj.outer ? 7.5 : 5.5;
+                const h = obj.outer ? 6.5 : 5.0;
                 const wall = new THREE.Mesh(new THREE.BoxGeometry(obj.w, h, obj.h), wallMat);
                 wall.position.y = h / 2; wall.castShadow = true; wall.receiveShadow = true;
-                const bumper = new THREE.Mesh(new THREE.BoxGeometry(obj.w + 0.3, 0.8, obj.h + 0.3), trimMat);
-                bumper.position.y = 0.5;
-                group.add(wall, bumper);
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(obj.w + 0.4, 0.6, obj.h + 0.4), roofMat);
+                cap.position.y = h + 0.2;
+                const bumper = new THREE.Mesh(new THREE.BoxGeometry(obj.w + 0.3, 0.7, obj.h + 0.3), trimMat);
+                bumper.position.y = 0.45;
+                group.add(wall, cap, bumper);
             }
 
             obj.mesh = group;
             worldGroup.add(group);
         }
 
-        const doorMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
+        const doorMat = new THREE.MeshStandardMaterial({ map: metalTex, color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
         for (const d of doors) {
             const dg = new THREE.Group();
             dg.position.set(d.x + d.w / 2, 0, d.y + d.h / 2);
-            const leftWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 6.2, d.h), doorMat);
-            leftWing.position.set(-d.w / 4, 3.1, 0); leftWing.castShadow = true;
-            const rightWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 6.2, d.h), doorMat);
-            rightWing.position.set(d.w / 4, 3.1, 0); rightWing.castShadow = true;
+            const leftWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.8, d.h), doorMat);
+            leftWing.position.set(-d.w / 4, 2.9, 0); leftWing.castShadow = true;
+            const rightWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.8, d.h), doorMat);
+            rightWing.position.set(d.w / 4, 2.9, 0); rightWing.castShadow = true;
             dg.add(leftWing, rightWing);
             d.mesh = dg; d.leftWing = leftWing; d.rightWing = rightWing;
             worldGroup.add(dg);
@@ -194,16 +278,16 @@ window.VoidArt = (function() {
     function createActorMesh(spriteKey, scaleH) {
         const group = new THREE.Group();
         const shadowGeo = new THREE.CircleGeometry(scaleH * 0.34, 16);
-        const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.48 });
+        const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 });
         const shadow = new THREE.Mesh(shadowGeo, shadowMat);
         shadow.rotation.x = -Math.PI / 2;
-        shadow.position.y = 0.08;
+        shadow.position.y = 0.05;
         group.add(shadow);
 
         const spMat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.15 });
         const sprite = new THREE.Sprite(spMat);
-        sprite.center.set(0.5, 0.05);
-        sprite.position.y = 0.1;
+        sprite.center.set(0.5, 0.04);
+        sprite.position.y = 0.05;
         group.add(sprite);
 
         group.userData = { spriteKey, scaleH, sprite, shadow };
@@ -214,7 +298,7 @@ window.VoidArt = (function() {
     function updateActorVisual(group, x, z, yOffset, facingLeft, frameIdx, hitFlash) {
         group.position.set(x, 0, z);
         const { spriteKey, scaleH, sprite } = group.userData;
-        sprite.position.y = 0.1 + yOffset;
+        sprite.position.y = 0.05 + yOffset;
         sprite.material.color.setHex(hitFlash > 0 ? 0xff6666 : 0xffffff);
 
         const info = SPRITE_FRAMES[spriteKey];
@@ -237,14 +321,14 @@ window.VoidArt = (function() {
 
         dirLight.position.set(px + 35, 70, pz + 40);
         dirLight.target.position.set(px, 0, pz);
-        dirLight.intensity = 1.15 - indoorAlpha * 0.78;
-        hemiLight.intensity = 0.85 - indoorAlpha * 0.55;
+        dirLight.intensity = 1.2 - indoorAlpha * 0.35;
+        hemiLight.intensity = 1.15 - indoorAlpha * 0.25;
 
-        playerLight.position.set(px, 4.5, pz);
-        playerLight.intensity = 0.6 + indoorAlpha * 1.8;
+        playerLight.position.set(px, 5.5, pz);
+        playerLight.intensity = 1.4 + indoorAlpha * 1.4;
 
         muzzleLight.position.set(px, 3.5, pz);
-        muzzleLight.intensity = muzzleFlash > 0 ? 3.5 : 0;
+        muzzleLight.intensity = muzzleFlash > 0 ? 3.8 : 0;
 
         renderer.shadowMap.enabled = gfxQuality !== "low";
         renderer.render(scene, camera);
