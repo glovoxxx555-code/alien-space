@@ -9,7 +9,7 @@ window.VoidArt = (function() {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1219);
-    scene.fog = new THREE.FogExp2(0x0b1219, 0.0055);
+    scene.fog = new THREE.FogExp2(0x0b1219, 0.005);
 
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 400);
     camera.position.set(0, 46, 40);
@@ -20,11 +20,10 @@ window.VoidArt = (function() {
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Сбалансированное 3D-освещение (никакой черноты внутри базы)
-    const hemiLight = new THREE.HemisphereLight(0xbbe0ff, 0x263345, 1.15);
+    const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x2b394d, 1.25);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xf0f8ff, 1.2);
+    const dirLight = new THREE.DirectionalLight(0xf5faff, 1.25);
     dirLight.position.set(35, 75, 40);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
@@ -39,14 +38,14 @@ window.VoidArt = (function() {
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    const playerLight = new THREE.PointLight(0x38bdf8, 2.0, 52);
+    const playerLight = new THREE.PointLight(0x38bdf8, 2.2, 55);
     scene.add(playerLight);
     const muzzleLight = new THREE.PointLight(0xffaa33, 0, 34);
     scene.add(muzzleLight);
 
-    // Точная нарезка 4 кадров по прозрачным промежуткам (убирает кусок костюма/огня сбоку!)
+    // Точная нарезка 4 кадров по прозрачным промежуткам + учёт исходного направления взгляда
     const SPRITE_FRAMES = {};
-    function loadChromaSheet(key, src, cols) {
+    function loadChromaSheet(key, src, cols, nativeLeft) {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = () => {
@@ -107,22 +106,40 @@ window.VoidArt = (function() {
                 tex.minFilter = THREE.LinearFilter;
                 textures.push(tex);
             }
-            SPRITE_FRAMES[key] = { frames: textures, aspect: cellW / h };
+            SPRITE_FRAMES[key] = { frames: textures, aspect: cellW / h, nativeLeft: !!nativeLeft };
         };
         img.src = src;
     }
 
-    loadChromaSheet("marine", "marine_anim.png", 4);
-    loadChromaSheet("beast", "beast_anim.png", 4);
-    loadChromaSheet("flyer", "flyer_anim.png", 4);
-    loadChromaSheet("stalker", "stalker_anim.png", 4);
-    loadChromaSheet("tank", "tank_anim.png", 4);
-    // Детализированные текстуры для 3D-скал, коры, листвы, бетона и металла
+    loadChromaSheet("marine", "marine_anim.png", 4, false);
+    loadChromaSheet("beast", "beast_anim.png", 4, false);
+    loadChromaSheet("flyer", "flyer_anim.png", 4, false);
+    loadChromaSheet("stalker", "stalker_anim.png", 4, true);
+    loadChromaSheet("tank", "tank_anim.png", 4, true);
+    // Чёткие текстуры для пола базы (бронеплиты, решётки, провода, слизь) и 3D-объектов
     function makeDetailTex(kind) {
         const c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         const g = c.getContext("2d");
-        if (kind === "rock") {
+        if (kind === "base_floor" || kind === "hive_floor") {
+            g.fillStyle = kind === "hive_floor" ? "#1c222b" : "#243042";
+            g.fillRect(0, 0, 256, 256);
+            g.strokeStyle = "#0f1622"; g.lineWidth = 4;
+            g.strokeRect(2, 2, 124, 124); g.strokeRect(130, 2, 124, 124);
+            g.strokeRect(2, 130, 124, 124); g.strokeRect(130, 130, 124, 124);
+            g.strokeStyle = "#3b4d68"; g.lineWidth = 2;
+            g.strokeRect(6, 6, 116, 116); g.strokeRect(134, 134, 116, 116);
+            // Вентиляционная решётка
+            g.fillStyle = "#0b1019"; g.fillRect(148, 22, 88, 84);
+            g.fillStyle = "#475a75";
+            for (let y = 28; y < 100; y += 10) g.fillRect(154, y, 76, 5);
+            // Жёлтая разметка и заклёпки
+            g.fillStyle = "#ca8a04"; g.fillRect(16, 146, 96, 6);
+            if (kind === "hive_floor") {
+                g.fillStyle = "rgba(101, 163, 13, 0.35)";
+                g.beginPath(); g.ellipse(70, 195, 36, 20, 0.2, 0, Math.PI * 2); g.fill();
+            }
+        } else if (kind === "rock") {
             g.fillStyle = "#3b4248"; g.fillRect(0, 0, 256, 256);
             for (let i = 0; i < 180; i++) {
                 g.fillStyle = i % 2 === 0 ? "#292e33" : "#525b63";
@@ -142,7 +159,6 @@ window.VoidArt = (function() {
             g.fillStyle = "#2e3b4e"; g.fillRect(0, 0, 256, 256);
             g.strokeStyle = "#17202e"; g.lineWidth = 4;
             g.strokeRect(4, 4, 120, 120); g.strokeRect(132, 4, 120, 120);
-            g.strokeRect(4, 132, 120, 120); g.strokeRect(132, 132, 120, 120);
             g.fillStyle = "#52637a";
             for (let y = 20; y < 240; y += 32) g.fillRect(16, y, 96, 6);
         }
@@ -152,13 +168,6 @@ window.VoidArt = (function() {
     }
 
     const texLoader = new THREE.TextureLoader();
-    function makeSurfaceTex(type) {
-        const file = type === "jungle" ? "pandora_ground.png" : (type === "hive" ? "hive_floor.png" : "base_floor.png");
-        const tex = texLoader.load(file);
-        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-        return tex;
-    }
-
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
@@ -167,12 +176,12 @@ window.VoidArt = (function() {
 
         const addFloor = (type, zStart, zEnd, rx, rz) => {
             const len = zEnd - zStart;
-            const tex = makeSurfaceTex(type);
+            const tex = type === "jungle" ? texLoader.load("pandora_ground.png") : makeDetailTex(type === "hive" ? "hive_floor" : "base_floor");
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
             tex.repeat.set(rx, rz);
             const geo = new THREE.PlaneGeometry(180, len);
             const mat = new THREE.MeshStandardMaterial({
-                map: tex, roughness: 0.78, metalness: type === "jungle" ? 0.05 : 0.2,
-                emissive: type === "jungle" ? 0x050a06 : 0x162234, emissiveIntensity: 0.65
+                map: tex, roughness: 0.78, metalness: type === "jungle" ? 0.05 : 0.25
             });
             const mesh = new THREE.Mesh(geo, mat);
             mesh.rotation.x = -Math.PI / 2;
@@ -182,12 +191,11 @@ window.VoidArt = (function() {
         };
 
         addFloor("jungle", 0, baseTopZ, 12, 6);
-        addFloor("base", baseTopZ, hiveTopZ, 14, 6);
-        addFloor("hive", hiveTopZ, 220, 14, 6);
+        addFloor("base", baseTopZ, hiveTopZ, 18, 8);
+        addFloor("hive", hiveTopZ, 220, 18, 8);
 
-        // Прожекторы освещения в отсеках базы
         [[45, 95, 0x38bdf8], [135, 95, 0x38bdf8], [90, 125, 0xfbbf24], [45, 175, 0x4ade80], [135, 175, 0x4ade80]].forEach(([lx, lz, col]) => {
-            const pl = new THREE.PointLight(col, 1.6, 56);
+            const pl = new THREE.PointLight(col, 1.8, 60);
             pl.position.set(lx, 12, lz);
             worldGroup.add(pl);
         });
@@ -201,6 +209,7 @@ window.VoidArt = (function() {
         const rockMat = new THREE.MeshStandardMaterial({ map: makeDetailTex("rock"), roughness: 0.85 });
         const barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.5 });
         const reactorMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00aaff, emissiveIntensity: 1.0 });
+        const podMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.8, transparent: true, opacity: 0.85 });
 
         for (const obj of worldObjects) {
             const cx = obj.x + obj.w / 2, cz = obj.y + obj.h / 2;
@@ -238,6 +247,15 @@ window.VoidArt = (function() {
                 const top = new THREE.Mesh(new THREE.BoxGeometry(obj.w * 0.92, 1.4, obj.h * 0.92), roofMat);
                 top.position.y = 7.4; top.castShadow = true;
                 group.add(base, core, top);
+            } else if (obj.kind === "console") {
+                // Крио-капсула и серверный терминал базы
+                const desk = new THREE.Mesh(new THREE.BoxGeometry(obj.w, 2.4, obj.h), wallMat);
+                desk.position.y = 1.2; desk.castShadow = true;
+                const tube = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 4.2, 12), podMat);
+                tube.position.set(-obj.w * 0.25, 3.2, 0);
+                const screen = new THREE.Mesh(new THREE.BoxGeometry(obj.w * 0.4, 1.5, 0.6), reactorMat);
+                screen.position.set(obj.w * 0.22, 3.0, 0);
+                group.add(desk, tube, screen);
             } else if (obj.kind === "bunker") {
                 const body = new THREE.Mesh(new THREE.BoxGeometry(obj.w, 5.5, obj.h), wallMat);
                 body.position.y = 2.75; body.castShadow = true; body.receiveShadow = true;
@@ -247,7 +265,7 @@ window.VoidArt = (function() {
                 visor.position.y = 3.6;
                 group.add(body, roof, visor);
             } else {
-                const h = obj.outer ? 6.5 : 5.0;
+                const h = obj.outer ? 5.8 : 4.6;
                 const wall = new THREE.Mesh(new THREE.BoxGeometry(obj.w, h, obj.h), wallMat);
                 wall.position.y = h / 2; wall.castShadow = true; wall.receiveShadow = true;
                 const cap = new THREE.Mesh(new THREE.BoxGeometry(obj.w + 0.4, 0.6, obj.h + 0.4), roofMat);
@@ -265,10 +283,10 @@ window.VoidArt = (function() {
         for (const d of doors) {
             const dg = new THREE.Group();
             dg.position.set(d.x + d.w / 2, 0, d.y + d.h / 2);
-            const leftWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.8, d.h), doorMat);
-            leftWing.position.set(-d.w / 4, 2.9, 0); leftWing.castShadow = true;
-            const rightWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.8, d.h), doorMat);
-            rightWing.position.set(d.w / 4, 2.9, 0); rightWing.castShadow = true;
+            const leftWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.4, d.h), doorMat);
+            leftWing.position.set(-d.w / 4, 2.7, 0); leftWing.castShadow = true;
+            const rightWing = new THREE.Mesh(new THREE.BoxGeometry(d.w / 2, 5.4, d.h), doorMat);
+            rightWing.position.set(d.w / 4, 2.7, 0); rightWing.castShadow = true;
             dg.add(leftWing, rightWing);
             d.mesh = dg; d.leftWing = leftWing; d.rightWing = rightWing;
             worldGroup.add(dg);
@@ -308,7 +326,8 @@ window.VoidArt = (function() {
                 sprite.material.needsUpdate = true;
             }
             const w = scaleH * info.aspect;
-            sprite.scale.set(facingLeft ? -w : w, scaleH, 1);
+            const flip = info.nativeLeft ? !facingLeft : facingLeft;
+            sprite.scale.set(flip ? -w : w, scaleH, 1);
         }
     }
 
@@ -321,11 +340,11 @@ window.VoidArt = (function() {
 
         dirLight.position.set(px + 35, 70, pz + 40);
         dirLight.target.position.set(px, 0, pz);
-        dirLight.intensity = 1.2 - indoorAlpha * 0.35;
-        hemiLight.intensity = 1.15 - indoorAlpha * 0.25;
+        dirLight.intensity = 1.25 - indoorAlpha * 0.3;
+        hemiLight.intensity = 1.25 - indoorAlpha * 0.2;
 
         playerLight.position.set(px, 5.5, pz);
-        playerLight.intensity = 1.4 + indoorAlpha * 1.4;
+        playerLight.intensity = 1.5 + indoorAlpha * 1.4;
 
         muzzleLight.position.set(px, 3.5, pz);
         muzzleLight.intensity = muzzleFlash > 0 ? 3.8 : 0;
