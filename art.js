@@ -195,10 +195,10 @@ window.VoidArt = (function() {
         ctx.ellipse(x + obj.w / 2, y + obj.h * 0.88, obj.w * 0.48, obj.h * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Если объект из вырезанных ассетов планеты или базы
+                // Если объект из вырезанных ассетов планеты или базы
         const list = obj.sheet === "flora" ? FLORA_ITEMS : (obj.sheet === "base" ? BASE_ITEMS : null);
         if (list && list.length > 0) {
-            const sp = list[obj.spriteIdx % list.length];
+            const sp = list[(obj.idx || 0) % list.length];
             const shake = obj.hitAnim > 0 ? Math.sin(time * 50) * 4 : 0;
             ctx.drawImage(sp.canvas, x + shake, y, obj.w, obj.h);
 
@@ -211,7 +211,7 @@ window.VoidArt = (function() {
             return;
         }
 
-               // Резервная отрисовка стен и бочек
+        // Резервная отрисовка стен и бочек
         if (obj.type === "barrel") {
             const cx = x + obj.w / 2, cy = y + obj.h / 2;
             ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(cx, cy, obj.w / 2, 0, Math.PI * 2); ctx.fill();
@@ -223,6 +223,7 @@ window.VoidArt = (function() {
             ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(x, y, obj.w, obj.h);
         }
     }
+
 
     // 7. Гермошлюзы
     function drawBlastDoor(ctx, door, camX, camY) {
