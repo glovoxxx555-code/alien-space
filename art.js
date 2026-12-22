@@ -1,35 +1,79 @@
-/* === VOID BREACH: АВТО-СЕГМЕНТАТОР СПРАЙТОВ, ДЖУНГЛИ, ФАУНА И 4 ОБЛИКА ДЕСАНТНИКА === */
+/* === VOID BREACH: 2.5D-ГЛУБИНА (Y-SORT), ТАКТИЧЕСКИЙ РЕЛЬЕФ И ПЛАВНЫЕ СПРАЙТЫ === */
 window.VoidArt = (function() {
-    const TEX = {};
-    const FLORA_ITEMS = []; // Вырезанные объекты из pandora_flora.png
-    const BASE_ITEMS = [];  // Вырезанные объекты из base_props.png
-    const WEAPON_SKINS = {}; // 4 облика десантника из marine_weapons.png
+    const FLORA_ITEMS = [];
+    const BASE_ITEMS = [];
+    const WEAPON_SKINS = {};
     const MONSTER_SPRITES = {};
 
-    // 1. Загрузка бесшовных текстур пола
-    function loadTile(key, src) {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => { TEX[key] = img; };
-        img.src = src;
+    // 1. Тактические бесшовные покрытия (без гигантских нарисованных камней под ногами)
+    function makeJungleTile() {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const g = c.getContext("2d");
+        g.fillStyle = "#162018";
+        g.fillRect(0, 0, 256, 256);
+
+        // Мягкие перепады лесной почвы и мха
+        g.fillStyle = "#1c291e";
+        g.beginPath(); g.ellipse(65, 70, 52, 34, 0.3, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(195, 185, 58, 38, -0.2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#111913";
+        g.beginPath(); g.ellipse(180, 60, 40, 24, 0.1, 0, Math.PI * 2); g.fill();
+
+        // Мелкие травинки, папоротники и камешки (в масштабе сапог десантника)
+        g.strokeStyle = "#293d2b";
+        g.lineWidth = 1.5;
+        [[30,40],[95,120],[150,45],[220,130],[60,210],[140,225],[210,215]].forEach(([x, y]) => {
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5, y - 7);
+            g.moveTo(x, y); g.lineTo(x + 5, y - 6); g.stroke();
+        });
+        g.fillStyle = "#242b26";
+        [[45,150],[125,80],[200,110],[85,235]].forEach(([x, y]) => {
+            g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+        });
+        return c;
     }
-    loadTile("pandora", "pandora_ground.png");
-    loadTile("base", "base_floor.png");
-    loadTile("hive", "hive_floor.png");
 
-    // Резервный процедурный пол, пока грузятся PNG
-    const fallbackFloor = document.createElement("canvas");
-    fallbackFloor.width = 128; fallbackFloor.height = 128;
-    const ffctx = fallbackFloor.getContext("2d");
-    ffctx.fillStyle = "#111815"; ffctx.fillRect(0, 0, 128, 128);
-    ffctx.strokeStyle = "#1e2923"; ffctx.strokeRect(2, 2, 124, 124);
+    function makeBaseTile(isHive) {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const g = c.getContext("2d");
+        g.fillStyle = isHive ? "#12151a" : "#161d29";
+        g.fillRect(0, 0, 256, 256);
 
-        // 2. Быстрый поиск отдельных объектов на листе (без тормозов на телефоне)
+        g.strokeStyle = isHive ? "#1f242d" : "#243042";
+        g.lineWidth = 2;
+        g.strokeRect(2, 2, 124, 124); g.strokeRect(130, 2, 124, 124);
+        g.strokeRect(2, 130, 124, 124); g.strokeRect(130, 130, 124, 124);
+
+        // Вентиляционная решётка
+        g.fillStyle = "#0a0e14";
+        g.fillRect(148, 24, 88, 80);
+        g.fillStyle = "#293548";
+        for (let y = 30; y < 98; y += 9) g.fillRect(154, y, 76, 4);
+
+        // Заклёпки и следы износа
+        g.fillStyle = "#3b495e";
+        [[10,10],[118,10],[10,118],[118,118],[138,138],[246,138],[138,246],[246,246]].forEach(([x, y]) => {
+            g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
+        });
+        if (isHive) {
+            g.strokeStyle = "#2c3528"; g.lineWidth = 2;
+            g.beginPath(); g.moveTo(20, 180); g.quadraticCurveTo(65, 155, 110, 195); g.stroke();
+        }
+        return c;
+    }
+
+    const TILE_JUNGLE = makeJungleTile();
+    const TILE_BASE = makeBaseTile(false);
+    const TILE_HIVE = makeBaseTile(true);
+
+    // 2. Чистая нарезка отдельных спрайтов (без склеенных кусков)
     function extractSheetObjects(src, targetArray, minSize) {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = function() {
-            const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+            const scale = Math.min(1, 520 / Math.max(img.naturalWidth, img.naturalHeight));
             const w = Math.floor(img.naturalWidth * scale);
             const h = Math.floor(img.naturalHeight * scale);
             const off = document.createElement("canvas");
@@ -46,10 +90,10 @@ window.VoidArt = (function() {
                 const idx = i * 4;
                 const r = d[idx], g = d[idx + 1], b = d[idx + 2];
                 if (isLightBg) {
-                    if (r > 220 && g > 220 && b > 220) { d[idx + 3] = 0; continue; }
+                    if (r > 205 && g > 205 && b > 205) { d[idx + 3] = 0; continue; }
                 } else {
-                    const isGray = Math.abs(r - g) < 16 && Math.abs(g - b) < 16 && r > 75 && r < 225;
-                    if (isGray || (r > 220 && g > 220 && b > 220)) { d[idx + 3] = 0; continue; }
+                    const isGray = Math.abs(r - g) < 18 && Math.abs(g - b) < 18 && r > 70 && r < 230;
+                    if (isGray || (r > 215 && g > 215 && b > 215)) { d[idx + 3] = 0; continue; }
                 }
                 mask[i] = 1;
             }
@@ -59,8 +103,8 @@ window.VoidArt = (function() {
             const qx = new Int16Array(w * h);
             const qy = new Int16Array(w * h);
 
-            for (let y = 0; y < h; y += 3) {
-                for (let x = 0; x < w; x += 3) {
+            for (let y = 0; y < h; y += 2) {
+                for (let x = 0; x < w; x += 2) {
                     const start = y * w + x;
                     if (!mask[start] || visited[start]) continue;
                     let head = 0, tail = 0;
@@ -72,8 +116,8 @@ window.VoidArt = (function() {
                         const cx = qx[head], cy = qy[head]; head++;
                         if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
                         if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-                        for (let dy = -3; dy <= 3; dy += 3) {
-                            for (let dx = -3; dx <= 3; dx += 3) {
+                        for (let dy = -2; dy <= 2; dy += 2) {
+                            for (let dx = -2; dx <= 2; dx += 2) {
                                 const nx = cx + dx, ny = cy + dy;
                                 if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
                                     const ni = ny * w + nx;
@@ -84,11 +128,11 @@ window.VoidArt = (function() {
                             }
                         }
                     }
-                    const bw = maxX - minX + 4, bh = maxY - minY + 4;
-                    if (bw >= minSize && bh >= minSize) {
+                    const bw = maxX - minX + 2, bh = maxY - minY + 2;
+                    if (bw >= minSize && bh >= minSize && bw < w * 0.42 && bh < h * 0.42) {
                         const sc = document.createElement("canvas");
                         sc.width = bw; sc.height = bh;
-                        sc.getContext("2d").drawImage(off, Math.max(0, minX - 2), Math.max(0, minY - 2), bw, bh, 0, 0, bw, bh);
+                        sc.getContext("2d").drawImage(off, minX, minY, bw, bh, 0, 0, bw, bh);
                         targetArray.push({ canvas: sc, w: bw, h: bh });
                     }
                 }
@@ -99,10 +143,7 @@ window.VoidArt = (function() {
 
     extractSheetObjects("pandora_flora.png", FLORA_ITEMS, 22);
     extractSheetObjects("base_props.png", BASE_ITEMS, 24);
-
-
-    
-    // 3. Загрузка 4 обликов десантника с разным оружием (marine_weapons.png)
+    // 3. Загрузка 4 обликов десантника с разным оружием
     function loadWeaponsSheet(src) {
         const img = new Image();
         img.crossOrigin = "anonymous";
@@ -112,7 +153,6 @@ window.VoidArt = (function() {
             off.width = w; off.height = h;
             const octx = off.getContext("2d");
             octx.drawImage(img, 0, 0);
-
             const imgData = octx.getImageData(0, 0, w, h);
             const d = imgData.data;
             for (let i = 0; i < d.length; i += 4) {
@@ -121,7 +161,6 @@ window.VoidArt = (function() {
                 if ((r > 225 && g > 225 && b > 225) || isGray) d[i + 3] = 0;
             }
             octx.putImageData(imgData, 0, 0);
-
             const keys = ["minigun", "shotgun", "railgun", "flamer"];
             const fw = Math.floor(w / 4);
             keys.forEach((k, idx) => {
@@ -134,7 +173,8 @@ window.VoidArt = (function() {
         img.src = src;
     }
     loadWeaponsSheet("marine_weapons.png");
-    // 4. Загрузка спрайт-листов ксеноморфов (3 кадра)
+
+    // 4. Загрузка ксеноморфов
     function loadMonster(key, src) {
         const img = new Image();
         img.crossOrigin = "anonymous";
@@ -167,188 +207,172 @@ window.VoidArt = (function() {
     loadMonster("tank", "tank.png");
     loadMonster("boss", "boss.png");
 
-    // 5. Отрисовка земли и полов
+    // 5. Отрисовка земли и полов (всегда 100% без чёрных провалов)
     function drawWorldFloor(ctx, camX, camY, W, H, baseTopY, hiveTopY) {
-        const drawZone = (texKey, yStart, yEnd, fallbackCol) => {
+        const drawZone = (tile, yStart, yEnd) => {
             if (yEnd <= camY || yStart >= camY + H) return;
-            const tex = TEX[texKey] || fallbackFloor;
-            const pat = ctx.createPattern(tex, "repeat");
+            const pat = ctx.createPattern(tile, "repeat");
             ctx.save();
             ctx.translate(-camX, -camY);
-            ctx.fillStyle = pat || fallbackCol;
+            ctx.fillStyle = pat;
             ctx.fillRect(0, yStart, 1800, yEnd - yStart);
             ctx.restore();
         };
-        drawZone("pandora", 0, baseTopY, "#141d17");
-        drawZone("base", baseTopY, hiveTopY, "#18202c");
-        drawZone("hive", hiveTopY, 2200, "#13171c");
+        drawZone(TILE_JUNGLE, 0, baseTopY);
+        drawZone(TILE_BASE, baseTopY, hiveTopY);
+        drawZone(TILE_HIVE, hiveTopY, 2200);
     }
 
-    // 6. Отрисовка объектов мира (руины, деревья, растения, здания и оборудование)
+    // 6. Объёмные 2.5D-здания, стены, деревья, руины и бочки (без зелёных кругов)
     function drawWorldObject(ctx, obj, camX, camY, time) {
         const x = obj.x - camX, y = obj.y - camY;
-        if (x + obj.w < -80 || x > ctx.canvas.width + 80 || y + obj.h < -80 || y > ctx.canvas.height + 80) return;
+        if (x + obj.w < -100 || x > ctx.canvas.width + 100 || y + obj.h < -100 || y > ctx.canvas.height + 100) return;
 
-        // Тень под объектом
-        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        // Тень на земле
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
         ctx.beginPath();
-        ctx.ellipse(x + obj.w / 2, y + obj.h * 0.88, obj.w * 0.48, obj.h * 0.22, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + obj.w / 2, y + obj.h - 4, obj.w * 0.48, 12, 0, 0, Math.PI * 2);
         ctx.fill();
 
-                // Если объект из вырезанных ассетов планеты или базы
         const list = obj.sheet === "flora" ? FLORA_ITEMS : (obj.sheet === "base" ? BASE_ITEMS : null);
-                if (list && list.length > 0) {
+        if (list && list.length > 0) {
             const safeIdx = Math.abs(Number(obj.idx) || 0) % list.length;
             const sp = list[safeIdx];
             if (sp && sp.canvas) {
+                const sway = obj.toxic ? Math.sin(time * 3 + obj.x) * 2 : 0;
                 const shake = obj.hitAnim > 0 ? Math.sin(time * 50) * 4 : 0;
-                ctx.drawImage(sp.canvas, x + shake, y, obj.w, obj.h);
+                // Рисуем объект выше его основания (2.5D-перспектива)
+                const drawH = obj.visualH || obj.h * 1.45;
+                const drawY = y + obj.h - drawH;
+                ctx.drawImage(sp.canvas, x + shake + sway, drawY, obj.w, drawH);
+                return;
             }
-
-            // Аура ядовитых спор у хищных коконов/растений
-            if (obj.toxic) {
-                const pulse = 0.22 + Math.sin(time * 4 + obj.x) * 0.12;
-                ctx.fillStyle = `rgba(132, 204, 22, ${pulse})`;
-                ctx.beginPath(); ctx.arc(x + obj.w / 2, y + obj.h / 2, obj.w * 0.65, 0, Math.PI * 2); ctx.fill();
-            }
-            return;
         }
 
-
-        // Резервная отрисовка стен и бочек
         if (obj.type === "barrel") {
             const cx = x + obj.w / 2, cy = y + obj.h / 2;
-            ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(cx, cy, obj.w / 2, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = "#b91c1c"; ctx.fillRect(x + 4, y - 6, obj.w - 8, obj.h + 4);
+            ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 1.5; ctx.strokeRect(x + 4, y - 6, obj.w - 8, obj.h + 4);
+            ctx.fillStyle = "#f59e0b"; ctx.fillRect(x + 6, y + 4, obj.w - 12, 5);
             return;
         }
-        if (!obj.sheet) {
-            ctx.fillStyle = "#1e293b"; ctx.fillRect(x, y, obj.w, obj.h);
-            ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(x, y, obj.w, obj.h);
-        }
-    }
 
+        // Объёмные 2.5D-стены базы с крышей и фасадом
+        const wallHeight = 26;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(x, y - wallHeight, obj.w, obj.h + wallHeight);
+        // Верхняя грань стены (крыша)
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(x, y - wallHeight, obj.w, obj.h);
+        ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y - wallHeight, obj.w, obj.h + wallHeight);
+        // Жёлто-чёрный отбойник у основания
+        ctx.fillStyle = "#ca8a04";
+        ctx.fillRect(x + 2, y + obj.h - 5, obj.w - 4, 4);
+    }
 
     // 7. Гермошлюзы
     function drawBlastDoor(ctx, door, camX, camY) {
- 
-
-    
         const x = door.x - camX, y = door.y - camY, openAmt = door.openProgress || 0;
-        ctx.fillStyle = "#070b12"; ctx.fillRect(x - 4, y - 4, door.w + 8, door.h + 8);
-        ctx.fillStyle = "#334155"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
-        if (door.horiz) {
-            const hw = (door.w / 2) * (1 - openAmt * 0.92);
-            ctx.fillRect(x, y, hw, door.h); ctx.strokeRect(x, y, hw, door.h);
-            ctx.fillRect(x + door.w - hw, y, hw, door.h); ctx.strokeRect(x + door.w - hw, y, hw, door.h);
-        } else {
-            const hh = (door.h / 2) * (1 - openAmt * 0.92);
-            ctx.fillRect(x, y, door.w, hh); ctx.strokeRect(x, y, door.w, hh);
-            ctx.fillRect(x, y + door.h - hh, door.w, hh); ctx.strokeRect(x, y + door.h - hh, door.w, hh);
-        }
+        ctx.fillStyle = "#090d16"; ctx.fillRect(x - 4, y - 16, door.w + 8, door.h + 16);
+        ctx.fillStyle = "#293548"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+        const hw = (door.w / 2) * (1 - openAmt * 0.92);
+        ctx.fillRect(x, y - 14, hw, door.h + 14); ctx.strokeRect(x, y - 14, hw, door.h + 14);
+        ctx.fillRect(x + door.w - hw, y - 14, hw, door.h + 14); ctx.strokeRect(x + door.w - hw, y - 14, hw, door.h + 14);
         const col = openAmt > 0.5 ? "#10b981" : "#f59e0b";
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + door.w / 2, y + door.h / 2, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + door.w / 2, y - 6, 4.5, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 8. Десантник с выбранным оружием (Пулемёт, Дробовик, Рельса, Огнемёт)
+    // 8. Десантник (плавное движение без рывков)
     function drawMarine(ctx, px, py, angle, walkPhase, recoil, weaponId, reloadRatio, hitFlash) {
         ctx.save();
         ctx.translate(px, py);
 
-        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
-        ctx.beginPath(); ctx.ellipse(2, 16, 26, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.beginPath(); ctx.ellipse(0, 4, 18, 9, 0, 0, Math.PI * 2); ctx.fill();
 
-        // Красный ЛЦУ
         ctx.save();
         ctx.rotate(angle);
-        ctx.strokeStyle = reloadRatio > 0 ? "rgba(255,180,0,0.25)" : "rgba(255,59,92,0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(22, 5); ctx.lineTo(230, 5); ctx.stroke();
+        ctx.strokeStyle = reloadRatio > 0 ? "rgba(255,180,0,0.2)" : "rgba(255,59,92,0.4)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(18, -14); ctx.lineTo(200, -14); ctx.stroke();
         ctx.restore();
 
         if (reloadRatio > 0) {
-            ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(-24, -56, 48, 6);
-            ctx.fillStyle = "#fbbf24"; ctx.fillRect(-23, -55, 46 * (1 - reloadRatio), 4);
+            ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(-20, -68, 40, 5);
+            ctx.fillStyle = "#fbbf24"; ctx.fillRect(-19, -67, 38 * (1 - reloadRatio), 3);
         }
 
         const skin = WEAPON_SKINS[weaponId] || WEAPON_SKINS.minigun;
         if (skin) {
-            const stepBob = Math.abs(Math.sin(walkPhase)) * 5;
-            const stepTilt = Math.sin(walkPhase) * 0.1;
-            const kickX = -Math.cos(angle) * (recoil * 5);
-            const kickY = -Math.sin(angle) * (recoil * 5);
-
+            const stepBob = walkPhase > 0 ? Math.abs(Math.sin(walkPhase * 0.65)) * 2 : 0;
+            const kickX = -Math.cos(angle) * (recoil * 2.5);
+            const kickY = -Math.sin(angle) * (recoil * 2.5);
             ctx.translate(kickX, kickY - stepBob);
             if (Math.cos(angle) < 0) ctx.scale(-1, 1);
-            ctx.rotate(stepTilt);
-
             if (hitFlash > 0) ctx.filter = "brightness(2.2) sepia(1) hue-rotate(-50deg)";
-            const drawH = 92, drawW = drawH * (skin.width / skin.height);
-            ctx.drawImage(skin, -drawW / 2, -drawH / 2, drawW, drawH);
+            const drawH = 72, drawW = drawH * (skin.width / skin.height);
+            ctx.drawImage(skin, -drawW / 2, -drawH + 8, drawW, drawH);
             ctx.filter = "none";
             ctx.restore();
             return;
         }
-
-        ctx.fillStyle = "#5c6b57"; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#5c6b57"; ctx.beginPath(); ctx.arc(0, -16, 16, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
     }
 
-    // 9. Ксеноморфы и дикие звери планеты (ходьба, выпад, полёт и отскок)
+    // 9. Ксеноморфы и животные (привязаны ногами к земле, летающие отбрасывают тень вниз)
     function drawCreature(ctx, sx, sy, e, time) {
         ctx.save();
         ctx.translate(sx, sy);
 
         const isFlying = e.flying;
-        ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
         ctx.beginPath();
-        ctx.ellipse(2, isFlying ? 34 : 12, e.r * 1.2, e.r * 0.85, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 4, e.r * 1.05, e.r * 0.55, 0, 0, Math.PI * 2);
         ctx.fill();
 
         const ang = e.angle || 0;
-        const phase = time * (e.kind === "stalker" ? 13 : 9) + (e.x + e.y) * 0.02;
-        const bob = isFlying ? Math.sin(time * 5 + e.x) * 10 : Math.abs(Math.sin(phase * Math.PI)) * 4.5 + (e.leaping > 0 ? 18 : 0);
-        const tilt = Math.sin(phase * Math.PI) * 0.12;
-        const lunge = e.attackAnim > 0 ? 10 : 0;
+        const phase = time * (e.kind === "stalker" ? 9 : 6) + (e.x + e.y) * 0.01;
+        const altitude = isFlying ? 36 + Math.sin(time * 3 + e.x) * 6 : (e.leaping > 0 ? 14 : Math.abs(Math.sin(phase * Math.PI)) * 1.8);
+        const lunge = e.attackAnim > 0 ? 5 : 0;
 
-        ctx.translate(Math.cos(ang) * lunge, Math.sin(ang) * lunge - bob);
+        ctx.translate(Math.cos(ang) * lunge, Math.sin(ang) * lunge - altitude);
         if (Math.cos(ang) < 0) ctx.scale(-1, 1);
-        ctx.rotate(tilt);
+        if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
 
-        if (e.hitFlash > 0) ctx.filter = "brightness(2.5)";
-
-        // Если это дикое животное планеты из pandora_flora.png
         if (e.isFauna && FLORA_ITEMS.length > 0) {
-            const sp = FLORA_ITEMS[e.spriteIdx % FLORA_ITEMS.length];
-            const drawH = e.r * 3.8, drawW = drawH * (sp.w / sp.h);
-            ctx.drawImage(sp.canvas, -drawW / 2, -drawH / 2, drawW, drawH);
+            const sp = FLORA_ITEMS[(e.spriteIdx || 0) % FLORA_ITEMS.length];
+            if (sp && sp.canvas) {
+                const drawH = e.r * 3.0, drawW = drawH * (sp.w / sp.h);
+                ctx.drawImage(sp.canvas, -drawW / 2, -drawH + 6, drawW, drawH);
+            }
             ctx.filter = "none";
             ctx.restore();
             return;
         }
 
-        // Если это ксеноморф из отдельных спрайт-листов
         const sp = MONSTER_SPRITES[e.kind];
         if (sp) {
             let frameIdx = Math.floor(phase) % 2;
             if (e.attackAnim > 0 || e.leaping > 0) frameIdx = 2;
-            const drawH = e.r * (e.isBoss ? 3.8 : 4.2), drawW = drawH * (sp.fw / sp.fh);
-            ctx.drawImage(sp.frames[frameIdx], -drawW / 2, -drawH / 2, drawW, drawH);
+            const drawH = e.r * (e.isBoss ? 3.4 : 3.5), drawW = drawH * (sp.fw / sp.fh);
+            ctx.drawImage(sp.frames[frameIdx], -drawW / 2, -drawH + 6, drawW, drawH);
             ctx.filter = "none";
             ctx.restore();
 
             if (e.isBoss) {
-                ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(sx - 60, sy - e.r * 1.8, 120, 10);
-                ctx.fillStyle = "#ff3b5c"; ctx.fillRect(sx - 60, sy - e.r * 1.8, 120 * Math.max(0, e.hp / e.maxHp), 10);
+                ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(sx - 55, sy - e.r * 2.8, 110, 8);
+                ctx.fillStyle = "#ff3b5c"; ctx.fillRect(sx - 55, sy - e.r * 2.8, 110 * Math.max(0, e.hp / e.maxHp), 8);
             }
             return;
         }
 
-        ctx.fillStyle = "#be123c"; ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#be123c"; ctx.beginPath(); ctx.arc(0, -14, e.r, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
     }
 
-       // 10. Освещение и затемнение при входе внутрь базы
+    // 10. Освещение
     function drawLighting(ctx, px, py, angle, W, H, muzzleFlash, indoorAlpha, gfxQuality) {
         if (gfxQuality === "low") return;
         ctx.save();
@@ -357,30 +381,17 @@ window.VoidArt = (function() {
             coneGrad.addColorStop(0, muzzleFlash > 0 ? `rgba(255, 210, 130, ${0.32 * indoorAlpha})` : `rgba(186, 230, 253, ${0.18 * indoorAlpha})`);
             coneGrad.addColorStop(1, "rgba(0, 240, 255, 0)");
             ctx.fillStyle = coneGrad;
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.arc(px, py, 410, angle - 0.55, angle + 0.55);
-            ctx.closePath();
-            ctx.fill();
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 410, angle - 0.55, angle + 0.55); ctx.closePath(); ctx.fill();
 
-            const vig = ctx.createRadialGradient(px, py, Math.min(W, H) * 0.22, px, py, Math.max(W, H) * 0.72);
+            const vig = ctx.createRadialGradient(px, py, Math.min(W, H) * 0.25, px, py, Math.max(W, H) * 0.78);
             vig.addColorStop(0, "rgba(3, 6, 12, 0)");
-            vig.addColorStop(1, `rgba(3, 6, 12, ${0.84 * indoorAlpha})`);
-            ctx.fillStyle = vig;
-            ctx.fillRect(0, 0, W, H);
-        } else {
-            const vigOut = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.85);
-            vigOut.addColorStop(0, "rgba(5, 12, 10, 0)");
-            vigOut.addColorStop(1, "rgba(5, 12, 10, 0.45)");
-            ctx.fillStyle = vigOut;
-            ctx.fillRect(0, 0, W, H);
+            vig.addColorStop(1, `rgba(3, 6, 12, ${0.78 * indoorAlpha})`);
+            ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
         }
         ctx.restore();
     }
 
     return {
-        FLORA_ITEMS, BASE_ITEMS,
         drawWorldFloor, drawWorldObject, drawBlastDoor, drawMarine, drawCreature, drawLighting
     };
 })();
- 
