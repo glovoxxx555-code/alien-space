@@ -1,4 +1,4 @@
-/* === VOID BREACH 3D: ФИЗИКА, ПОКАДРОВАЯ АНИМАЦИЯ 5 СПРАЙТ-ЛИСТОВ, 4 ОРУЖИЯ И ЗВУКИ === */
+/* === VOID BREACH 3D: ПОЛНЫЙ ПРОВЕРЕННЫЙ ДВИЖОК (ЧАСТЬ 1) === */
 let W = window.innerWidth, H = window.innerHeight;
 window.addEventListener("resize", () => { W = window.innerWidth; H = window.innerHeight; });
 
@@ -78,7 +78,6 @@ let kills = 0;
 let shakeTime = 0;
 let indoorAlpha = 0;
 
-// Координаты 3D-мира: ширина 180, длина 220 (1 юнит = 10 пикселей)
 const BASE_TOP_Z = 76;
 const HIVE_TOP_Z = 148;
 
@@ -93,23 +92,20 @@ const player = {
 let worldObjects = [];
 let doors = [];
 let bullets = [];
-let enemyShots = [];
 let enemies = [];
 let particles = [];
 let spawnTimer = 0;
 let bossSpawned = false;
 
 const bulletGeo = new THREE.SphereGeometry(0.42, 8, 8);
-const shotGeo = new THREE.SphereGeometry(0.55, 8, 8);
-const shotMat = new THREE.MeshBasicMaterial({ color: 0x84cc16 });
 const partGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
-
+/* === VOID BREACH 3D: ПОСТРОЕНИЕ МИРА, МЕНЮ И СОХРАНЕНИЯ (ЧАСТЬ 2) === */
 function clear3DEntities() {
     if (!window.VoidArt) return;
     if (player.mesh) { VoidArt.scene.remove(player.mesh); player.mesh = null; }
     for (const e of enemies) if (e.mesh) VoidArt.scene.remove(e.mesh);
     while (VoidArt.fxGroup.children.length > 0) VoidArt.fxGroup.remove(VoidArt.fxGroup.children[0]);
-    bullets = []; enemyShots = []; enemies = []; particles = [];
+    bullets = []; enemies = []; particles = [];
 }
 
 function buildWorld() {
@@ -123,7 +119,6 @@ function buildWorld() {
     worldObjects.push({ x: 0, y: 0, w: T, h: 220, solid: true });
     worldObjects.push({ x: 176, y: 0, w: T, h: 220, solid: true });
 
-    // Объёмные 3D-деревья и 3D-скалы в джунглях (z < 76)
     const jungleItems = [
         { x: 26, y: 20, w: 5, h: 5, kind: "tree", solid: true },
         { x: 144, y: 18, w: 5, h: 5, kind: "tree", solid: true },
@@ -138,7 +133,6 @@ function buildWorld() {
     ];
     jungleItems.forEach(o => worldObjects.push(o));
 
-    // Фасад базы и раздвижные 3D-ворота (z = 76 и z = 148)
     worldObjects.push({ x: 4, y: BASE_TOP_Z, w: 77, h: 4.5, solid: true, outer: true });
     worldObjects.push({ x: 99, y: BASE_TOP_Z, w: 77, h: 4.5, solid: true, outer: true });
     doors.push({ x: 81, y: BASE_TOP_Z + 0.5, w: 18, h: 3.5, openProgress: 0, wasOpen: false });
@@ -147,7 +141,6 @@ function buildWorld() {
     worldObjects.push({ x: 99, y: HIVE_TOP_Z, w: 77, h: 4, solid: true });
     doors.push({ x: 81, y: HIVE_TOP_Z + 0.4, w: 18, h: 3.2, openProgress: 0, wasOpen: false });
 
-    // 3D-реакторы, переборки и взрывные красные бочки внутри базы
     worldObjects.push({ x: 26, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
     worldObjects.push({ x: 142, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
     worldObjects.push({ x: 46, y: 116, w: 18, h: 4, solid: true });
@@ -161,12 +154,9 @@ function buildWorld() {
 
     if (window.VoidArt) {
         VoidArt.build3DWorld(worldObjects, doors, BASE_TOP_Z, HIVE_TOP_Z);
-        if (gameState !== "menu") {
-            player.mesh = VoidArt.createActorMesh("marine", 7.2);
-        }
+        if (gameState !== "menu") player.mesh = VoidArt.createActorMesh("marine", 7.2);
     }
 
-    // Спавним живую фауну в джунглях (звери beast_anim.png и летающие ящеры flyer_anim.png)
     const faunaList = [
         { x: 56, z: 22, key: "beast", flying: false, speed: 8, dmg: 14 },
         { x: 122, z: 24, key: "beast", flying: false, speed: 9, dmg: 14 },
@@ -185,6 +175,7 @@ function buildWorld() {
         });
     });
 }
+
 window.selectStartWeapon = function(id) {
     chosenStartWeapon = id;
     WEAPON_ORDER.forEach(w => {
@@ -218,17 +209,9 @@ window.updateSettings = function() {
     localStorage.setItem("vb_settings", JSON.stringify(settings));
 };
 window.closeSettings = function() { document.getElementById("settingsModal").classList.add("hidden"); };
-
-window.openPauseMenu = function() {
-    if (gameState !== "play") return;
-    gameState = "paused";
-    document.getElementById("pauseModal").classList.remove("hidden");
-};
-window.resumeGame = function() {
-    document.getElementById("pauseModal").classList.add("hidden");
-    gameState = "play";
-};
-
+window.openPauseMenu = function() { if (gameState === "play") { gameState = "paused"; document.getElementById("pauseModal").classList.remove("hidden"); } };
+window.resumeGame = function() { document.getElementById("pauseModal").classList.add("hidden"); gameState = "play"; };
+/* === VOID BREACH 3D: СОХРАНЕНИЯ, УПРАВЛЕНИЕ И 3D-ЦИКЛ (ЧАСТЬ 3) === */
 window.openSaveModal = function(mode) {
     document.getElementById("saveModalTitle").innerText = mode === "save" ? "💾 СОХРАНИТЬ ИГРУ" : "📂 ЗАГРУЗИТЬ ИГРУ";
     const box = document.getElementById("saveSlotsList");
@@ -288,9 +271,7 @@ gameCanvas.addEventListener("pointermove", (e) => {
         joy.dz = (vy / dist) * (clamped / maxR);
     }
 });
-function endJoy(e) {
-    if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.dx = 0; joy.dz = 0; }
-}
+function endJoy(e) { if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.dx = 0; joy.dz = 0; } }
 gameCanvas.addEventListener("pointerup", endJoy);
 gameCanvas.addEventListener("pointercancel", endJoy);
 
@@ -301,15 +282,14 @@ function resolveCircleRect(cx, cz, r, rx, rz, rw, rh) {
     const distSq = dx * dx + dz * dz;
     if (distSq < r * r) {
         const dist = Math.sqrt(distSq) || 0.001;
-        return { x: cx + (dx / dist) * (r - dist), z: cz + (dz / dist) * (r - dist), hit: true };
+        return { x: cx + (dx / dist) * (r - dist), z: cz + (dz / dist) * (r - dist) };
     }
-    return { x: cx, z: cz, hit: false };
+    return { x: cx, z: cz };
 }
 
 function spawn3DParticles(x, z, hexColor, count) {
     if (!window.VoidArt) return;
-    const mult = settings.gfx === "low" ? 0.4 : (settings.gfx === "med" ? 0.7 : 1);
-    const total = Math.max(2, Math.round(count * mult));
+    const total = settings.gfx === "low" ? Math.ceil(count * 0.4) : count;
     const mat = new THREE.MeshBasicMaterial({ color: hexColor });
     for (let i = 0; i < total; i++) {
         const mesh = new THREE.Mesh(partGeo, mat);
@@ -317,10 +297,7 @@ function spawn3DParticles(x, z, hexColor, count) {
         VoidArt.fxGroup.add(mesh);
         const ang = Math.random() * Math.PI * 2;
         const spd = 6 + Math.random() * 16;
-        particles.push({
-            mesh, vx: Math.cos(ang) * spd, vy: 5 + Math.random() * 10, vz: Math.sin(ang) * spd,
-            life: 0.35 + Math.random() * 0.25
-        });
+        particles.push({ mesh, vx: Math.cos(ang) * spd, vy: 5 + Math.random() * 10, vz: Math.sin(ang) * spd, life: 0.35 + Math.random() * 0.25 });
     }
 }
 
@@ -342,9 +319,7 @@ function explodeBarrel(index) {
     if (obj.mesh && window.VoidArt) VoidArt.scene.remove(obj.mesh);
     worldObjects.splice(index, 1);
     playSfx("boom"); shakeTime = 0.25;
-    spawn3DParticles(cx, cz, 0xff5533, 22);
-    spawn3DParticles(cx, cz, 0xffcc33, 14);
-
+    spawn3DParticles(cx, cz, 0xff5533, 20);
     for (let j = enemies.length - 1; j >= 0; j--) {
         const e = enemies[j];
         if (Math.hypot(e.x - cx, e.z - cz) < 18) {
@@ -398,27 +373,17 @@ function returnToMenu() {
 function spawnEnemy(isBoss) {
     if (isBoss) {
         const mesh = window.VoidArt ? VoidArt.createActorMesh("tank", 13.5) : null;
-        enemies.push({
-            x: 90, z: 185, r: 4.0, hp: 1600, maxHp: 1600,
-            speed: 9.5, dmg: 26, xp: 150, kind: "tank", isBoss: true, mesh,
-            angle: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0
-        });
+        enemies.push({ x: 90, z: 185, r: 4.0, hp: 1600, maxHp: 1600, speed: 9.5, dmg: 26, xp: 150, kind: "tank", isBoss: true, mesh, angle: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
         return;
     }
     const ang = Math.random() * Math.PI * 2;
     const dist = 36 + Math.random() * 14;
     const ex = Math.max(10, Math.min(170, player.x + Math.cos(ang) * dist));
     const ez = Math.max(BASE_TOP_Z + 10, Math.min(208, player.z + Math.sin(ang) * dist));
-
     const isTank = Math.random() > 0.68;
     const key = isTank ? "tank" : "stalker";
     const mesh = window.VoidArt ? VoidArt.createActorMesh(key, isTank ? 8.2 : 6.4) : null;
-    enemies.push({
-        x: ex, z: ez, r: isTank ? 2.4 : 1.6,
-        hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32,
-        speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10,
-        kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0
-    });
+    enemies.push({ x: ex, z: ez, r: isTank ? 2.4 : 1.6, hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32, speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10, kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
 }
 
 function finishGame(victory) {
@@ -482,7 +447,6 @@ function loop(now) {
         if (curSpeed > 1.5) player.walkPhase += dt * 11;
         else player.walkPhase = 0;
 
-        // Раздвижные 3D-ворота гермошлюзов
         for (const d of doors) {
             const dcx = d.x + d.w / 2, dcz = d.y + d.h / 2;
             const near = Math.hypot(player.x - dcx, player.z - dcz) < 13;
@@ -534,15 +498,10 @@ function loop(now) {
                 const bMesh = new THREE.Mesh(bulletGeo, bMat);
                 bMesh.position.set(player.x + Math.cos(a) * 2.2, 2.6, player.z + Math.sin(a) * 2.2);
                 VoidArt.fxGroup.add(bMesh);
-                bullets.push({
-                    mesh: bMesh, vx: Math.cos(a) * wp.speed, vz: Math.sin(a) * wp.speed,
-                    dmg: wp.dmg + (player.lvl - 1) * 3, pierce: wp.pierce,
-                    life: player.weaponId === "flamer" ? 0.35 : 0.9, kind: player.weaponId, hitIds: []
-                });
+                bullets.push({ mesh: bMesh, vx: Math.cos(a) * wp.speed, vz: Math.sin(a) * wp.speed, dmg: wp.dmg + (player.lvl - 1) * 3, pierce: wp.pierce, life: player.weaponId === "flamer" ? 0.35 : 0.9, kind: player.weaponId, hitIds: [] });
             }
         }
 
-        // Обновляем 3D-спрайт десантника (кадр 0 = стойка, 1-2 = бег, 3 = выстрел с вспышкой)
         if (player.mesh && window.VoidArt) {
             let pFrame = 0;
             if (player.muzzleFlash > 0.3) pFrame = 3;
@@ -608,43 +567,27 @@ function loop(now) {
             e.kbX = (e.kbX || 0) * Math.pow(0.03, dt); e.kbZ = (e.kbZ || 0) * Math.pow(0.03, dt);
 
             if (e.isFauna && !e.aggro) {
-                if (!e.flying && distToP < 18) {
-                    e.aggro = true;
-                    if (e.roarCd <= 0) { playSfx("roar"); e.roarCd = 4; }
-                } else {
+                if (!e.flying && distToP < 18) { e.aggro = true; if (e.roarCd <= 0) { playSfx("roar"); e.roarCd = 4; } }
+                else {
                     e.wanderTimer -= dt;
                     if (e.wanderTimer <= 0) { e.wanderTimer = 2 + Math.random() * 3; e.angle += (Math.random() - 0.5) * 2; }
-                    e.x += Math.cos(e.angle) * e.speed * 0.45 * dt;
-                    e.z += Math.sin(e.angle) * e.speed * 0.45 * dt;
+                    e.x += Math.cos(e.angle) * e.speed * 0.45 * dt; e.z += Math.sin(e.angle) * e.speed * 0.45 * dt;
                 }
             } else {
                 e.angle = Math.atan2(player.z - e.z, player.x - e.x);
                 if (e.roarCd <= 0 && distToP < 24 && Math.random() < 0.02) { playSfx("roar"); e.roarCd = 5; }
                 if (e.kind === "stalker" || (e.isFauna && !e.flying)) {
-                    if (e.leaping > 0) {
-                        e.leaping -= dt;
-                        e.x += Math.cos(e.leapAngle) * 34 * dt;
-                        e.z += Math.sin(e.leapAngle) * 34 * dt;
-                    } else {
-                                              e.leapCd = (e.leapCd || 2) - dt;
-                        if (e.leapCd <= 0 && distToP > 11 && distToP < 22) {
-                            e.leaping = 0.25; e.leapCd = 3.2; e.leapAngle = e.angle; playSfx("roar");
-                        } else {
-                            e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt;
-                        }
+                    if (e.leaping > 0) { e.leaping -= dt; e.x += Math.cos(e.leapAngle) * 34 * dt; e.z += Math.sin(e.leapAngle) * 34 * dt; }
+                    else {
+                        e.leapCd = (e.leapCd || 2) - dt;
+                        if (e.leapCd <= 0 && distToP > 11 && distToP < 22) { e.leaping = 0.25; e.leapCd = 3.2; e.leapAngle = e.angle; playSfx("roar"); }
+                        else { e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt; }
                     }
-                } else {
-                    e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt;
-                }
+                } else { e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt; }
             }
 
-            if (e.isFauna) {
-                e.x = Math.max(7, Math.min(173, e.x));
-                e.z = Math.max(7, Math.min(BASE_TOP_Z - 4, e.z));
-            } else {
-                e.x = Math.max(7, Math.min(173, e.x));
-                e.z = Math.max(BASE_TOP_Z + 6, Math.min(213, e.z));
-            }
+            if (e.isFauna) { e.x = Math.max(7, Math.min(173, e.x)); e.z = Math.max(7, Math.min(BASE_TOP_Z - 4, e.z)); }
+            else { e.x = Math.max(7, Math.min(173, e.x)); e.z = Math.max(BASE_TOP_Z + 6, Math.min(213, e.z)); }
 
             if (!e.flying) {
                 for (const obj of worldObjects) {
@@ -676,7 +619,7 @@ function loop(now) {
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
             p.mesh.position.x += p.vx * dt;
-            p.mesh.position.y += p.vy * dt;
+            p.mesh.position.y = Math.max(0.2, p.mesh.position.y + p.vy * dt);
             p.mesh.position.z += p.vz * dt;
             p.vy -= 25 * dt;
             p.life -= dt;
