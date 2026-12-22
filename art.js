@@ -197,10 +197,13 @@ window.VoidArt = (function() {
 
                 // Если объект из вырезанных ассетов планеты или базы
         const list = obj.sheet === "flora" ? FLORA_ITEMS : (obj.sheet === "base" ? BASE_ITEMS : null);
-        if (list && list.length > 0) {
-            const sp = list[(obj.idx || 0) % list.length];
-            const shake = obj.hitAnim > 0 ? Math.sin(time * 50) * 4 : 0;
-            ctx.drawImage(sp.canvas, x + shake, y, obj.w, obj.h);
+                if (list && list.length > 0) {
+            const safeIdx = Math.abs(Number(obj.idx) || 0) % list.length;
+            const sp = list[safeIdx];
+            if (sp && sp.canvas) {
+                const shake = obj.hitAnim > 0 ? Math.sin(time * 50) * 4 : 0;
+                ctx.drawImage(sp.canvas, x + shake, y, obj.w, obj.h);
+            }
 
             // Аура ядовитых спор у хищных коконов/растений
             if (obj.toxic) {
@@ -210,6 +213,7 @@ window.VoidArt = (function() {
             }
             return;
         }
+
 
         // Резервная отрисовка стен и бочек
         if (obj.type === "barrel") {
