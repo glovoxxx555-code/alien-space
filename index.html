@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>VOID BREACH: Exoplanet Assault</title>
+    <title>VOID BREACH: 3D Exoplanet Assault</title>
     <script src="https://telegram.org"></script>
     <style>
         :root {
@@ -26,7 +26,7 @@
 
         .overlay-screen {
             position: fixed; inset: 0; z-index: 20;
-            background: linear-gradient(180deg, rgba(4,7,14,0.45) 0%, rgba(4,7,14,0.82) 100%);
+            background: linear-gradient(180deg, rgba(4,7,14,0.4) 0%, rgba(4,7,14,0.82) 100%);
             display: flex; flex-direction: column; justify-content: space-between;
             padding: 18px;
         }
@@ -133,7 +133,6 @@
 <body>
     <canvas id="gameCanvas"></canvas>
 
-    <!-- БОЕВОЙ ИНТЕРФЕЙС -->
     <div id="battleHud" class="hidden">
         <div class="hud-row">
             <span id="hudWave" style="color:var(--accent);">ДЖУНГЛИ • ПЕРИМЕТР</span>
@@ -141,7 +140,7 @@
             <span id="hudKills">💀 0</span>
         </div>
         <div class="hud-row" style="font-size:11px; color:var(--dim);">
-            <span id="hudLvl">УРОВЕНЬ 1 • ПУЛЕМЁТ</span>
+            <span id="hudLvl">УР.1 • ПУЛЕМЁТ</span>
             <span id="hudHp" style="color:var(--green);">HP: 100 / 100</span>
         </div>
         <div class="xp-track"><div id="hudXpBar" class="xp-fill"></div></div>
@@ -152,7 +151,6 @@
         <button class="hud-mini-btn" onclick="openPauseMenu()">⏸ МЕНЮ</button>
     </div>
 
-    <!-- ГЛАВНОЕ МЕНЮ С ЖИВОЙ АНИМИРОВАННОЙ СЦЕНОЙ НА ФОНЕ -->
     <div id="mainMenu" class="overlay-screen">
         <div class="top-currencies">
             <div class="curr-pill">🔩 <span id="menuCredits">0</span></div>
@@ -160,7 +158,7 @@
         </div>
 
         <div class="menu-center">
-            <div class="sector-tag">ЭКЗОПЛАНЕТА LV-942 • СЕКТОР 01</div>
+            <div class="sector-tag">ЭКЗОПЛАНЕТА LV-942 • 3D WORLD</div>
             <div class="game-title">VOID BREACH</div>
             <div class="game-sub">Выбор стартового вооружения экзоскелета:</div>
 
@@ -178,11 +176,10 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:var(--dim);">
-            Станция «Прометей-9» • Версия 0.5 Alpha
+            Станция «Прометей-9» • 3D Engine v1.0
         </div>
     </div>
 
-    <!-- МОДАЛКА ПАУЗЫ В БОЮ -->
     <div id="pauseModal" class="modal-backdrop hidden">
         <div class="modal-box" style="text-align:center;">
             <h3 style="font-size:20px; font-weight:900; color:var(--accent); margin-bottom:14px;">⏸ ПАУЗА</h3>
@@ -193,7 +190,6 @@
         </div>
     </div>
 
-    <!-- МОДАЛКА СОХРАНЕНИЯ / ЗАГРУЗКИ (3 СЛОТА) -->
     <div id="saveModal" class="modal-backdrop hidden">
         <div class="modal-box">
             <h3 id="saveModalTitle" style="font-size:18px; font-weight:900; color:var(--accent); margin-bottom:12px;">💾 СЛОТЫ СОХРАНЕНИЯ</h3>
@@ -202,7 +198,6 @@
         </div>
     </div>
 
-    <!-- МОДАЛКА НАСТРОЕК (ЗВУК, МУЗЫКА, ГРАФИКА, УПРАВЛЕНИЕ) -->
     <div id="settingsModal" class="modal-backdrop hidden">
         <div class="modal-box">
             <h3 style="font-size:18px; font-weight:900; color:var(--accent); margin-bottom:14px;">⚙️ НАСТРОЙКИ ИГРЫ</h3>
@@ -219,7 +214,7 @@
                 <select id="setGfx" onchange="updateSettings()">
                     <option value="low">Низкое (60 FPS)</option>
                     <option value="med">Среднее</option>
-                    <option value="ultra" selected>Ультра (Тени + Свет)</option>
+                    <option value="ultra" selected>Ультра (3D Тени + Свет)</option>
                 </select>
             </div>
             <div class="set-row">
@@ -233,17 +228,6 @@
         </div>
     </div>
 
-    <!-- ОКНО НАЙДЕННОЙ ЗАПИСКИ ЭКИПАЖА -->
-    <div id="loreModal" class="modal-backdrop hidden">
-        <div class="modal-box">
-            <div style="font-size:11px; font-weight:900; color:var(--accent); margin-bottom:6px;">📟 ПЕРЕХВАЧЕННЫЙ ДАТА-ПАД</div>
-            <h3 id="loreTitle" style="font-size:17px; font-weight:800; margin-bottom:10px;">Запись #01</h3>
-            <p id="loreText" style="font-size:13px; line-height:1.5; color:var(--dim); margin-bottom:16px;"></p>
-            <button class="menu-btn primary" onclick="closeLore()">ЗАБРАТЬ ДАННЫЕ (+50 🔩)</button>
-        </div>
-    </div>
-
-    <!-- ИТОГИ БОЯ -->
     <div id="endModal" class="modal-backdrop hidden">
         <div class="modal-box" style="text-align:center;">
             <div id="endIcon" style="font-size:48px; margin-bottom:8px;">💀</div>
@@ -253,13 +237,9 @@
             <button class="menu-btn primary" onclick="returnToMenu()">В ГЛАВНОЕ МЕНЮ</button>
         </div>
     </div>
-        <script>
-        window.onerror = function(msg, url, line) {
-            alert("ОШИБКА: " + msg + "\nФайл: " + url + "\nСтрока: " + line);
-        };
-        </script>
-    
-    <script src="art.js?v=7"></script>
-    <script src="engine.js?v=7"></script>
+
+    <script src="https://cloudflare.com"></script>
+    <script src="art.js?v=8"></script>
+    <script src="engine.js?v=8"></script>
 </body>
 </html>
