@@ -119,20 +119,19 @@ function buildWorld() {
     worldObjects.push({ x: 0, y: 0, w: T, h: 220, solid: true });
     worldObjects.push({ x: 176, y: 0, w: T, h: 220, solid: true });
 
-    // 3D-деревья, скалы и 3D-бункеры в джунглях
+        // 3D-деревья, скалы и 3D-бункеры в зоне видимости камеры
     const jungleItems = [
-        { x: 26, y: 20, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 144, y: 18, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 48, y: 38, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 122, y: 40, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 24, y: 56, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 146, y: 54, w: 5, h: 5, kind: "tree", solid: true },
-        { x: 64, y: 28, w: 6, h: 5, kind: "rock", solid: true },
-        { x: 110, y: 30, w: 6, h: 5, kind: "rock", solid: true },
-        { x: 52, y: 56, w: 12, h: 9, kind: "bunker", solid: true },
-        { x: 116, y: 56, w: 12, h: 9, kind: "bunker", solid: true }
+        { x: 66, y: 22, w: 5, h: 5, kind: "tree", solid: true },
+        { x: 112, y: 20, w: 5, h: 5, kind: "tree", solid: true },
+        { x: 54, y: 40, w: 5, h: 5, kind: "tree", solid: true },
+        { x: 124, y: 42, w: 5, h: 5, kind: "tree", solid: true },
+        { x: 74, y: 34, w: 6, h: 5, kind: "rock", solid: true },
+        { x: 104, y: 46, w: 6, h: 5, kind: "rock", solid: true },
+        { x: 58, y: 58, w: 12, h: 9, kind: "bunker", solid: true },
+        { x: 110, y: 58, w: 12, h: 9, kind: "bunker", solid: true }
     ];
     jungleItems.forEach(o => worldObjects.push(o));
+
 
     // Стены базы и раздвижные 3D-ворота
     worldObjects.push({ x: 4, y: BASE_TOP_Z, w: 77, h: 4.5, solid: true, outer: true });
@@ -143,15 +142,18 @@ function buildWorld() {
     worldObjects.push({ x: 99, y: HIVE_TOP_Z, w: 77, h: 4, solid: true });
     doors.push({ x: 81, y: HIVE_TOP_Z + 0.4, w: 18, h: 3.2, openProgress: 0, wasOpen: false });
 
-    // Крио-капсулы, серверные пульты и 3D-реакторы внутри базы
-    worldObjects.push({ x: 26, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
-    worldObjects.push({ x: 142, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
-    worldObjects.push({ x: 46, y: 112, w: 12, h: 5, kind: "console", solid: true });
-    worldObjects.push({ x: 122, y: 112, w: 12, h: 5, kind: "console", solid: true });
-    worldObjects.push({ x: 54, y: 132, w: 12, h: 5, kind: "console", solid: true });
-    worldObjects.push({ x: 114, y: 132, w: 12, h: 5, kind: "console", solid: true });
-    worldObjects.push({ x: 34, y: 170, w: 12, h: 9, kind: "reactor", solid: true });
-    worldObjects.push({ x: 134, y: 170, w: 12, h: 9, kind: "reactor", solid: true });
+        // Насыщенный интерьер отсеков базы (по центру и по флангам)
+    worldObjects.push({ x: 64, y: 92, w: 11, h: 8, kind: "reactor", solid: true });
+    worldObjects.push({ x: 105, y: 92, w: 11, h: 8, kind: "reactor", solid: true });
+    worldObjects.push({ x: 84, y: 108, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 56, y: 122, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 112, y: 122, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 68, y: 136, w: 14, h: 4, solid: true });
+    worldObjects.push({ x: 98, y: 136, w: 14, h: 4, solid: true });
+    worldObjects.push({ x: 66, y: 168, w: 12, h: 9, kind: "reactor", solid: true });
+    worldObjects.push({ x: 102, y: 168, w: 12, h: 9, kind: "reactor", solid: true });
+    worldObjects.push({ x: 84, y: 188, w: 12, h: 5, kind: "console", solid: true });
+
 
     [[58, 98], [120, 98], [74, 134], [104, 134], [64, 182], [116, 182]].forEach(([bx, bz]) => {
         worldObjects.push({ x: bx, y: bz, w: 3, h: 3, kind: "barrel", solid: true, hp: 25 });
@@ -450,7 +452,7 @@ function loop(now) {
         player.kbX *= Math.pow(0.04, dt); player.kbZ *= Math.pow(0.04, dt);
 
         const curSpeed = Math.hypot(player.vx, player.vz);
-        if (curSpeed > 1.5) player.walkPhase += dt * 10;
+        if (curSpeed > 1.5) player.walkPhase += dt * 6.5;
         else player.walkPhase = 0;
 
         for (const d of doors) {
