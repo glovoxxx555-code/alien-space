@@ -91,15 +91,25 @@ window.VoidArt = (function() {
                 fc.width = cellW; fc.height = h;
                 const fctx = fc.getContext("2d");
 
-                if (bounds.length === cols) {
+                                if (bounds.length === cols) {
                     const [bx1, bx2] = bounds[c];
                     const bw = bx2 - bx1;
+                    let maxY = h - 1;
+                    for (let y = h - 1; y >= 0; y--) {
+                        let rowHasPixel = false;
+                        for (let x = bx1; x < bx2; x++) {
+                            if (d[(y * w + x) * 4 + 3] > 40) { rowHasPixel = true; break; }
+                        }
+                        if (rowHasPixel) { maxY = y; break; }
+                    }
                     const drawW = Math.min(cellW, bw);
                     const destX = Math.floor((cellW - drawW) / 2);
-                    fctx.drawImage(off, bx1, 0, bw, h, destX, 0, drawW, h);
+                    const shiftDown = (h - 1) - maxY;
+                    fctx.drawImage(off, bx1, 0, bw, maxY + 1, destX, shiftDown, drawW, maxY + 1);
                 } else {
                     fctx.drawImage(off, c * cellW, 0, cellW, h, 0, 0, cellW, h);
                 }
+
 
                 const tex = new THREE.CanvasTexture(fc);
                 tex.magFilter = THREE.LinearFilter;
@@ -190,7 +200,7 @@ window.VoidArt = (function() {
             worldGroup.add(mesh);
         };
 
-        addFloor("jungle", 0, baseTopZ, 12, 6);
+        addFloor("jungle", 0, baseTopZ, 6, 3);
         addFloor("base", baseTopZ, hiveTopZ, 18, 8);
         addFloor("hive", hiveTopZ, 220, 18, 8);
 
