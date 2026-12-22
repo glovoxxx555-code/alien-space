@@ -345,7 +345,7 @@ window.VoidArt = (function() {
         ctx.restore();
     }
 
-    // 10. Освещение и затемнение при входе внутрь базы
+       // 10. Освещение и затемнение при входе внутрь базы
     function drawLighting(ctx, px, py, angle, W, H, muzzleFlash, indoorAlpha, gfxQuality) {
         if (gfxQuality === "low") return;
         ctx.save();
@@ -354,17 +354,23 @@ window.VoidArt = (function() {
             coneGrad.addColorStop(0, muzzleFlash > 0 ? `rgba(255, 210, 130, ${0.32 * indoorAlpha})` : `rgba(186, 230, 253, ${0.18 * indoorAlpha})`);
             coneGrad.addColorStop(1, "rgba(0, 240, 255, 0)");
             ctx.fillStyle = coneGrad;
-            ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 410, angle - 0.55, angle + 0.55); ctx.closePath(); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.arc(px, py, 410, angle - 0.55, angle + 0.55);
+            ctx.closePath();
+            ctx.fill();
 
             const vig = ctx.createRadialGradient(px, py, Math.min(W, H) * 0.22, px, py, Math.max(W, H) * 0.72);
             vig.addColorStop(0, "rgba(3, 6, 12, 0)");
             vig.addColorStop(1, `rgba(3, 6, 12, ${0.84 * indoorAlpha})`);
-            ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, W, H);
         } else {
             const vigOut = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.85);
             vigOut.addColorStop(0, "rgba(5, 12, 10, 0)");
             vigOut.addColorStop(1, "rgba(5, 12, 10, 0.45)");
-            ctx.fillStyle = vigOut; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = vigOut;
+            ctx.fillRect(0, 0, W, H);
         }
         ctx.restore();
     }
@@ -374,3 +380,4 @@ window.VoidArt = (function() {
         drawWorldFloor, drawWorldObject, drawBlastDoor, drawMarine, drawCreature, drawLighting
     };
 })();
+ 
