@@ -253,7 +253,12 @@
             <button class="menu-btn primary" onclick="returnToMenu()">В ГЛАВНОЕ МЕНЮ</button>
         </div>
     </div>
-
+        <script>
+        window.onerror = function(msg, url, line) {
+            alert("ОШИБКА: " + msg + "\nФайл: " + url + "\nСтрока: " + line);
+        };
+        </script>
+    
     <script src="art.js?v=5"></script>
     <script src="engine.js?v=5"></script>
 </body>
