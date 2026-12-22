@@ -1,4 +1,4 @@
-/* === VOID BREACH 3D: ПОЛНЫЙ ПРОВЕРЕННЫЙ ENGINE.JS (ЧАСТЬ 1) === */
+/* === VOID BREACH 3D: ПОЛНЫЙ ОБНОВЛЁННЫЙ ENGINE.JS (ЧАСТЬ 1) === */
 let W = window.innerWidth, H = window.innerHeight;
 window.addEventListener("resize", () => { W = window.innerWidth; H = window.innerHeight; });
 
@@ -82,7 +82,7 @@ const BASE_TOP_Z = 76;
 const HIVE_TOP_Z = 148;
 
 const player = {
-    x: 90, z: 22, vx: 0, vz: 0, r: 2.6, angle: Math.PI / 2, walkPhase: 0,
+    x: 90, z: 22, vx: 0, vz: 0, r: 3.5, angle: Math.PI / 2, walkPhase: 0,
     muzzleFlash: 0, kbX: 0, kbZ: 0, hitFlash: 0, mesh: null,
     hp: 100, maxHp: 100, speed: 22, weaponId: "minigun",
     lvl: 1, xp: 0, nextXp: 40,
@@ -99,7 +99,7 @@ let bossSpawned = false;
 
 const bulletGeo = new THREE.SphereGeometry(0.42, 8, 8);
 const partGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
-/* === VOID BREACH 3D: ПОСТРОЕНИЕ 3D-МИРА, ФАУНА И МЕНЮ (ЧАСТЬ 2) === */
+/* === VOID BREACH 3D: ПОСТРОЕНИЕ 3D-МИРА, КРИО-КАПСУЛЫ И ЖИВАЯ ФАУНА (ЧАСТЬ 2) === */
 function clear3DEntities() {
     if (!window.VoidArt) return;
     if (player.mesh) { VoidArt.scene.remove(player.mesh); player.mesh = null; }
@@ -143,11 +143,13 @@ function buildWorld() {
     worldObjects.push({ x: 99, y: HIVE_TOP_Z, w: 77, h: 4, solid: true });
     doors.push({ x: 81, y: HIVE_TOP_Z + 0.4, w: 18, h: 3.2, openProgress: 0, wasOpen: false });
 
-    // 3D-реакторы, переборки и взрывные бочки внутри базы
+    // Крио-капсулы, серверные пульты и 3D-реакторы внутри базы
     worldObjects.push({ x: 26, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
     worldObjects.push({ x: 142, y: 94, w: 11, h: 8, kind: "reactor", solid: true });
-    worldObjects.push({ x: 46, y: 116, w: 18, h: 4, solid: true });
-    worldObjects.push({ x: 116, y: 116, w: 18, h: 4, solid: true });
+    worldObjects.push({ x: 46, y: 112, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 122, y: 112, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 54, y: 132, w: 12, h: 5, kind: "console", solid: true });
+    worldObjects.push({ x: 114, y: 132, w: 12, h: 5, kind: "console", solid: true });
     worldObjects.push({ x: 34, y: 170, w: 12, h: 9, kind: "reactor", solid: true });
     worldObjects.push({ x: 134, y: 170, w: 12, h: 9, kind: "reactor", solid: true });
 
@@ -160,22 +162,22 @@ function buildWorld() {
         if (gameState !== "menu") player.mesh = VoidArt.createActorMesh("marine", 7.2);
     }
 
-    // Лесные звери и птеродактили прямо на маршруте игрока
+    // Лесные хищники и крылатые птеродактили на центральной поляне (сразу активны в бою)
     const faunaList = [
-        { x: 78, z: 32, key: "beast", flying: false, speed: 8.5, dmg: 14 },
-        { x: 102, z: 36, key: "beast", flying: false, speed: 9.2, dmg: 14 },
-        { x: 84, z: 54, key: "beast", flying: false, speed: 9.8, dmg: 16 },
-        { x: 82, z: 38, key: "flyer", flying: true, speed: 11, dmg: 8 },
-        { x: 98, z: 46, key: "flyer", flying: true, speed: 9.5, dmg: 8 }
+        { x: 76, z: 34, key: "beast", flying: false, speed: 9.5, dmg: 14 },
+        { x: 104, z: 36, key: "beast", flying: false, speed: 10.0, dmg: 14 },
+        { x: 88, z: 52, key: "beast", flying: false, speed: 10.5, dmg: 16 },
+        { x: 80, z: 38, key: "flyer", flying: true, speed: 11.5, dmg: 10 },
+        { x: 100, z: 46, key: "flyer", flying: true, speed: 10.5, dmg: 10 }
     ];
     faunaList.forEach(f => {
-        const mesh = window.VoidArt ? VoidArt.createActorMesh(f.key, f.flying ? 7.5 : 6.8) : null;
+        const mesh = window.VoidArt ? VoidArt.createActorMesh(f.key, f.flying ? 7.8 : 7.0) : null;
         enemies.push({
-            x: f.x, z: f.z, r: 2.2, hp: 65, maxHp: 65,
+            x: f.x, z: f.z, r: 2.8, hp: 65, maxHp: 65,
             speed: f.speed, dmg: f.dmg, xp: 15, kind: f.key,
             isFauna: true, flying: f.flying, mesh,
             angle: Math.random() * Math.PI * 2, wanderTimer: 1 + Math.random() * 2,
-            aggro: false, roarCd: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0
+            aggro: true, roarCd: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0
         });
     });
 }
@@ -377,7 +379,7 @@ function returnToMenu() {
 function spawnEnemy(isBoss) {
     if (isBoss) {
         const mesh = window.VoidArt ? VoidArt.createActorMesh("tank", 13.5) : null;
-        enemies.push({ x: 90, z: 185, r: 4.0, hp: 1600, maxHp: 1600, speed: 9.5, dmg: 26, xp: 150, kind: "tank", isBoss: true, mesh, angle: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
+        enemies.push({ x: 90, z: 185, r: 4.5, hp: 1600, maxHp: 1600, speed: 9.5, dmg: 26, xp: 150, kind: "tank", isBoss: true, mesh, angle: 0, attackAnim: 0, leaping: 0, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
         return;
     }
     const ang = Math.random() * Math.PI * 2;
@@ -387,7 +389,7 @@ function spawnEnemy(isBoss) {
     const isTank = Math.random() > 0.68;
     const key = isTank ? "tank" : "stalker";
     const mesh = window.VoidArt ? VoidArt.createActorMesh(key, isTank ? 8.2 : 6.4) : null;
-    enemies.push({ x: ex, z: ez, r: isTank ? 2.6 : 2.0, hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32, speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10, kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
+    enemies.push({ x: ex, z: ez, r: isTank ? 3.2 : 2.6, hp: (isTank ? 95 : 32) + gameTime * 0.4, maxHp: isTank ? 95 : 32, speed: isTank ? 8.2 : 12.5, dmg: isTank ? 20 : 12, xp: isTank ? 18 : 10, kind: key, mesh, angle: 0, attackAnim: 0, leaping: 0, leapCd: 2, hitCd: 0, kbX: 0, kbZ: 0, hitFlash: 0 });
 }
 
 function finishGame(victory) {
@@ -403,7 +405,7 @@ function finishGame(victory) {
 }
 
 buildWorld();
-/* === VOID BREACH 3D: ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ И АНИМАЦИИ (ЧАСТЬ 3Б) === */
+/* === VOID BREACH 3D: ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ И ВИДИМЫЕ УДАРЫ ХВОСТОМ (ЧАСТЬ 3Б) === */
 let lastFrame = performance.now();
 function loop(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
@@ -448,7 +450,7 @@ function loop(now) {
         player.kbX *= Math.pow(0.04, dt); player.kbZ *= Math.pow(0.04, dt);
 
         const curSpeed = Math.hypot(player.vx, player.vz);
-        if (curSpeed > 1.5) player.walkPhase += dt * 11;
+        if (curSpeed > 1.5) player.walkPhase += dt * 10;
         else player.walkPhase = 0;
 
         for (const d of doors) {
@@ -481,7 +483,6 @@ function loop(now) {
 
         let nearest = null, minD = 42;
         for (const e of enemies) {
-            if (e.isFauna && !e.aggro) continue;
             const d = Math.hypot(e.x - player.x, e.z - player.z);
             if (d < minD) { minD = d; nearest = e; }
         }
@@ -542,7 +543,6 @@ function loop(now) {
                 if (b.hitIds.includes(e)) continue;
                 if (Math.hypot(bx - e.x, bz - e.z) < e.r + 1.2) {
                     e.hp -= b.dmg; e.hitFlash = 1; b.hitIds.push(e);
-                    if (e.isFauna && !e.aggro) { e.aggro = true; playSfx("roar"); }
                     const push = b.kind === "shotgun" ? 22 : 8;
                     const ang = Math.atan2(b.vz, b.vx);
                     e.kbX = Math.cos(ang) * push; e.kbZ = Math.sin(ang) * push;
@@ -570,24 +570,17 @@ function loop(now) {
             e.x += (e.kbX || 0) * dt; e.z += (e.kbZ || 0) * dt;
             e.kbX = (e.kbX || 0) * Math.pow(0.03, dt); e.kbZ = (e.kbZ || 0) * Math.pow(0.03, dt);
 
-            if (e.isFauna && !e.aggro) {
-                if (!e.flying && distToP < 18) { e.aggro = true; if (e.roarCd <= 0) { playSfx("roar"); e.roarCd = 4; } }
+            e.angle = Math.atan2(player.z - e.z, player.x - e.x);
+            if (e.roarCd <= 0 && distToP < 24 && Math.random() < 0.02) { playSfx("roar"); e.roarCd = 5; }
+
+            const strikeRange = player.r + e.r + 1.5;
+            if (e.attackAnim <= 0 && distToP > strikeRange) {
+                if (e.leaping > 0) { e.leaping -= dt; e.x += Math.cos(e.leapAngle) * 34 * dt; e.z += Math.sin(e.leapAngle) * 34 * dt; }
                 else {
-                    e.wanderTimer -= dt;
-                    if (e.wanderTimer <= 0) { e.wanderTimer = 2 + Math.random() * 3; e.angle += (Math.random() - 0.5) * 2; }
-                    e.x += Math.cos(e.angle) * e.speed * 0.45 * dt; e.z += Math.sin(e.angle) * e.speed * 0.45 * dt;
+                    e.leapCd = (e.leapCd || 2) - dt;
+                    if (!e.flying && e.leapCd <= 0 && distToP > 11 && distToP < 22) { e.leaping = 0.28; e.leapCd = 3.2; e.leapAngle = e.angle; playSfx("roar"); }
+                    else { e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt; }
                 }
-            } else {
-                e.angle = Math.atan2(player.z - e.z, player.x - e.x);
-                if (e.roarCd <= 0 && distToP < 24 && Math.random() < 0.02) { playSfx("roar"); e.roarCd = 5; }
-                if (e.kind === "stalker" || (e.isFauna && !e.flying)) {
-                    if (e.leaping > 0) { e.leaping -= dt; e.x += Math.cos(e.leapAngle) * 34 * dt; e.z += Math.sin(e.leapAngle) * 34 * dt; }
-                    else {
-                        e.leapCd = (e.leapCd || 2) - dt;
-                        if (e.leapCd <= 0 && distToP > 11 && distToP < 22) { e.leaping = 0.25; e.leapCd = 3.2; e.leapAngle = e.angle; playSfx("roar"); }
-                        else { e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt; }
-                    }
-                } else { e.x += Math.cos(e.angle) * e.speed * dt; e.z += Math.sin(e.angle) * e.speed * dt; }
             }
 
             if (e.isFauna) { e.x = Math.max(7, Math.min(173, e.x)); e.z = Math.max(7, Math.min(BASE_TOP_Z - 4, e.z)); }
@@ -601,8 +594,8 @@ function loop(now) {
                 }
             }
 
-            if (!e.flying && distToP < player.r + e.r + 0.8 && e.hitCd <= 0) {
-                e.attackAnim = 0.35; e.hitCd = 0.85;
+            if (distToP <= strikeRange && e.hitCd <= 0) {
+                e.attackAnim = 0.55; e.hitCd = 1.0;
                 player.hp -= e.dmg; player.hitFlash = 1; shakeTime = 0.16; playSfx("hit");
                 const pushForce = e.isBoss ? 48 : (e.kind === "tank" ? 40 : 25);
                 player.kbX = Math.cos(e.angle) * pushForce; player.kbZ = Math.sin(e.angle) * pushForce;
@@ -622,9 +615,7 @@ function loop(now) {
 
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
-            p.mesh.position.x += p.vx * dt;
-            p.mesh.position.y = Math.max(0.2, p.mesh.position.y + p.vy * dt);
-            p.mesh.position.z += p.vz * dt;
+            p.mesh.position.x += p.vx * dt; p.mesh.position.y = Math.max(0.2, p.mesh.position.y + p.vy * dt); p.mesh.position.z += p.vz * dt;
             p.vy -= 25 * dt; p.life -= dt;
             if (p.life <= 0) { VoidArt.fxGroup.remove(p.mesh); particles.splice(i, 1); }
         }
