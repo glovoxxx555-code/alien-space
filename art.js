@@ -24,13 +24,12 @@ window.VoidArt = (function() {
     ffctx.fillStyle = "#111815"; ffctx.fillRect(0, 0, 128, 128);
     ffctx.strokeStyle = "#1e2923"; ffctx.strokeRect(2, 2, 124, 124);
 
-    // 2. Умное вырезание фона по цвету угла + поиск всех отдельных объектов на листе
+        // 2. Быстрый поиск отдельных объектов на листе (без тормозов на телефоне)
     function extractSheetObjects(src, targetArray, minSize) {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = function() {
-            // Уменьшаем до разумного рабочего размера для мгновенного анализа на телефоне
-            const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+            const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
             const w = Math.floor(img.naturalWidth * scale);
             const h = Math.floor(img.naturalHeight * scale);
             const off = document.createElement("canvas");
@@ -40,35 +39,30 @@ window.VoidArt = (function() {
 
             const imgData = octx.getImageData(0, 0, w, h);
             const d = imgData.data;
-            const bgR = d[0], bgG = d[1], bgB = d[2];
-            const isLightBg = (bgR + bgG + bgB) > 600;
-
-            // Удаляем фон (белый или серый с полосками)
+            const isLightBg = (d[0] + d[1] + d[2]) > 600;
             const mask = new Uint8Array(w * h);
+
             for (let i = 0; i < w * h; i++) {
                 const idx = i * 4;
                 const r = d[idx], g = d[idx + 1], b = d[idx + 2];
                 if (isLightBg) {
-                    if (r > 225 && g > 225 && b > 225) { d[idx + 3] = 0; continue; }
+                    if (r > 220 && g > 220 && b > 220) { d[idx + 3] = 0; continue; }
                 } else {
-                    const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-                    const isGrayStripe = Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && r > 80 && r < 215;
-                    if (diff < 55 || isGrayStripe) { d[idx + 3] = 0; continue; }
+                    const isGray = Math.abs(r - g) < 16 && Math.abs(g - b) < 16 && r > 75 && r < 225;
+                    if (isGray || (r > 220 && g > 220 && b > 220)) { d[idx + 3] = 0; continue; }
                 }
                 mask[i] = 1;
             }
             octx.putImageData(imgData, 0, 0);
 
-            // Поиск связных областей (отдельных спрайтов на листе)
             const visited = new Uint8Array(w * h);
-            const qx = new Int32Array(w * h);
-            const qy = new Int32Array(w * h);
+            const qx = new Int16Array(w * h);
+            const qy = new Int16Array(w * h);
 
-            for (let y = 0; y < h; y += 2) {
-                for (let x = 0; x < w; x += 2) {
+            for (let y = 0; y < h; y += 3) {
+                for (let x = 0; x < w; x += 3) {
                     const start = y * w + x;
                     if (!mask[start] || visited[start]) continue;
-
                     let head = 0, tail = 0;
                     qx[tail] = x; qy[tail] = y; tail++;
                     visited[start] = 1;
@@ -78,27 +72,24 @@ window.VoidArt = (function() {
                         const cx = qx[head], cy = qy[head]; head++;
                         if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
                         if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-
-                        for (let dy = -2; dy <= 2; dy += 2) {
-                            for (let dx = -2; dx <= 2; dx += 2) {
+                        for (let dy = -3; dy <= 3; dy += 3) {
+                            for (let dx = -3; dx <= 3; dx += 3) {
                                 const nx = cx + dx, ny = cy + dy;
                                 if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
                                     const ni = ny * w + nx;
                                     if (mask[ni] && !visited[ni]) {
-                                        visited[ni] = 1;
-                                        qx[tail] = nx; qy[tail] = ny; tail++;
+                                        visited[ni] = 1; qx[tail] = nx; qy[tail] = ny; tail++;
                                     }
                                 }
                             }
                         }
                     }
-
                     const bw = maxX - minX + 4, bh = maxY - minY + 4;
                     if (bw >= minSize && bh >= minSize) {
                         const sc = document.createElement("canvas");
                         sc.width = bw; sc.height = bh;
                         sc.getContext("2d").drawImage(off, Math.max(0, minX - 2), Math.max(0, minY - 2), bw, bh, 0, 0, bw, bh);
-                        targetArray.push({ canvas: sc, w: bw, h: bh, cx: minX + bw / 2, cy: minY + bh / 2 });
+                        targetArray.push({ canvas: sc, w: bw, h: bh });
                     }
                 }
             }
@@ -106,9 +97,11 @@ window.VoidArt = (function() {
         img.src = src;
     }
 
-    extractSheetObjects("pandora_flora.png", FLORA_ITEMS, 36);
-    extractSheetObjects("base_props.png", BASE_ITEMS, 40);
+    extractSheetObjects("pandora_flora.png", FLORA_ITEMS, 22);
+    extractSheetObjects("base_props.png", BASE_ITEMS, 24);
 
+
+    
     // 3. Загрузка 4 обликов десантника с разным оружием (marine_weapons.png)
     function loadWeaponsSheet(src) {
         const img = new Image();
@@ -218,19 +211,24 @@ window.VoidArt = (function() {
             return;
         }
 
-        // Резервная отрисовка стен и бочек
+               // Резервная отрисовка стен и бочек
         if (obj.type === "barrel") {
             const cx = x + obj.w / 2, cy = y + obj.h / 2;
             ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(cx, cy, obj.w / 2, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 2; ctx.stroke();
             return;
         }
-        ctx.fillStyle = "#1e293b"; ctx.fillRect(x, y, obj.w, obj.h);
-        ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(x, y, obj.w, obj.h);
+        if (!obj.sheet) {
+            ctx.fillStyle = "#1e293b"; ctx.fillRect(x, y, obj.w, obj.h);
+            ctx.strokeStyle = "#475569"; ctx.lineWidth = 2; ctx.strokeRect(x, y, obj.w, obj.h);
+        }
     }
 
     // 7. Гермошлюзы
     function drawBlastDoor(ctx, door, camX, camY) {
+ 
+
+    
         const x = door.x - camX, y = door.y - camY, openAmt = door.openProgress || 0;
         ctx.fillStyle = "#070b12"; ctx.fillRect(x - 4, y - 4, door.w + 8, door.h + 8);
         ctx.fillStyle = "#334155"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
