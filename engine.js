@@ -1,4 +1,4 @@
-/* === VOID BREACH: ДВИЖОК БОЛЬШОЙ КОСМИЧЕСКОЙ БАЗЫ С ДВЕРЬМИ, ЗАПИСКАМИ И БОССОМ === */
+/* === VOID BREACH: ДВИЖОК БОЛЬШОЙ КОСМИЧЕСКОЙ БАЗЫ С ДВЕРЬМИ, ЗАПИСКАМИ, ПЕРЕЗАРЯДКОЙ И БОССОМ === */
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -11,7 +11,6 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-// Звуки (выстрелы, взрывы, пневматика дверей, подбор дата-пада)
 let audioCtx = null;
 function playSfx(type) {
     try {
@@ -83,6 +82,7 @@ const player = {
     hp: 100, maxHp: 100, speed: 220, weaponId: "rifle",
     lvl: 1, xp: 0, nextXp: 25,
     fireRate: 0.3, fireTimer: 0,
+    ammo: 45, maxAmmo: 45, reloadTimer: 0, reloadTime: 1.3,
     damage: 20, bulletsCount: 1, bulletSpeed: 600,
     pierce: 0, magnet: 105, orbitDrones: 0
 };
@@ -99,38 +99,31 @@ let particles = [];
 let spawnTimer = 0;
 let bossSpawned = false;
 
-// Построение большой станции из 4 отсеков (2x2) с коридорами и шлюзовыми дверями
 function buildStationMap() {
     obstacles = [];
     doors = [];
     dataPads = [];
     stains = [];
 
-    const T = 40; // толщина стен
-    // Внешний периметр базы (1600 x 1600)
+    const T = 40;
     obstacles.push({ x: 0, y: 0, w: 1600, h: T, type: "wall" });
     obstacles.push({ x: 0, y: 1560, w: 1600, h: T, type: "wall" });
     obstacles.push({ x: 0, y: 0, w: T, h: 1600, type: "wall" });
     obstacles.push({ x: 1560, y: 0, w: T, h: 1600, type: "wall" });
 
-    // Внутренние переборки с проходами 140px под раздвижные двери
-    // Вертикальная стена по центру (x = 780) с двумя шлюзами (y=330..470 и y=1130..1270)
     obstacles.push({ x: 780, y: 40, w: T, h: 290, type: "wall" });
     obstacles.push({ x: 780, y: 470, w: T, h: 660, type: "wall" });
     obstacles.push({ x: 780, y: 1270, w: T, h: 290, type: "wall" });
 
-    // Горизонтальная стена по центру (y = 780) с двумя шлюзами (x=330..470 и x=1130..1270)
     obstacles.push({ x: 40, y: 780, w: 290, h: T, type: "wall" });
     obstacles.push({ x: 470, y: 780, w: 660, h: T, type: "wall" });
     obstacles.push({ x: 1270, y: 780, w: 290, h: T, type: "wall" });
 
-    // 4 раздвижных шлюза-двери в проходах
     doors.push({ x: 784, y: 330, w: 32, h: 140, horiz: false, openProgress: 0, wasOpen: false, locked: false });
     doors.push({ x: 784, y: 1130, w: 32, h: 140, horiz: false, openProgress: 0, wasOpen: false, locked: false });
     doors.push({ x: 330, y: 784, w: 140, h: 32, horiz: true, openProgress: 0, wasOpen: false, locked: false });
     doors.push({ x: 1130, y: 784, w: 140, h: 32, horiz: true, openProgress: 0, wasOpen: false, locked: false });
 
-    // Реакторные блоки и укрытия внутри отсеков
     obstacles.push({ x: 220, y: 220, w: 110, h: 70, type: "reactor" });
     obstacles.push({ x: 520, y: 500, w: 110, h: 70, type: "reactor" });
     obstacles.push({ x: 1020, y: 250, w: 130, h: 80, type: "reactor" });
@@ -139,13 +132,11 @@ function buildStationMap() {
     obstacles.push({ x: 500, y: 1280, w: 120, h: 70, type: "wall" });
     obstacles.push({ x: 1120, y: 1120, w: 140, h: 140, type: "reactor" });
 
-    // Взрывоопасные топливные бочки в отсеках
     const barrelCoords = [[450, 260], [630, 390], [950, 410], [1180, 340], [390, 950], [620, 1180], [980, 1200], [1340, 1020]];
     barrelCoords.forEach(([bx, by]) => {
         obstacles.push({ x: bx, y: by, w: 34, h: 34, type: "barrel" });
     });
 
-    // Секретные дата-пады (записки экипажа) в разных отсеках
     dataPads.push({
         x: 640, y: 180, read: false,
         title: "ЗАПИСКА #01 // ИНЖЕНЕР ВАНС",
@@ -163,7 +154,6 @@ function buildStationMap() {
     });
 }
 
-// Виртуальный джойстик
 const joy = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 canvas.addEventListener("pointerdown", (e) => {
     if (gameState !== "play") return;
@@ -188,7 +178,6 @@ function endJoy(e) {
 canvas.addEventListener("pointerup", endJoy);
 canvas.addEventListener("pointercancel", endJoy);
 
-// Столкновение круга с прямоугольником (стены и закрытые двери)
 function resolveCircleRect(cx, cy, r, rx, ry, rw, rh) {
     const closestX = Math.max(rx, Math.min(cx, rx + rw));
     const closestY = Math.max(ry, Math.min(cy, ry + rh));
@@ -246,6 +235,7 @@ function startMission() {
     player.maxHp = 100; player.hp = 100; player.speed = 220;
     player.lvl = 1; player.xp = 0; player.nextXp = 25;
     player.fireRate = 0.3; player.fireTimer = 0; player.weaponId = "rifle";
+    player.ammo = 45; player.maxAmmo = 45; player.reloadTimer = 0;
     player.damage = 20; player.bulletsCount = 1; player.bulletSpeed = 600;
     player.pierce = 0; player.magnet = 105; player.orbitDrones = 0;
 
@@ -304,7 +294,7 @@ function spawnEnemy(isBoss) {
     if (isBoss) {
         enemies.push({
             x: 1320, y: 1320, r: 38, hp: 1400, maxHp: 1400,
-            speed: 95, dmg: 24, xp: 150, kind: "boss", isBoss: true, angle: 0, shootCd: 2
+            speed: 95, dmg: 24, xp: 150, kind: "boss", isBoss: true, angle: 0, shootCd: 2, attackAnim: 0
         });
         return;
     }
@@ -315,11 +305,11 @@ function spawnEnemy(isBoss) {
 
     const roll = Math.random();
     if (roll < 0.52) {
-        enemies.push({ x: ex, y: ey, r: 14, hp: 25 + gameTime * 0.3, maxHp: 25, speed: 125, dmg: 10, xp: 6, kind: "stalker", isBoss: false, angle: 0 });
+        enemies.push({ x: ex, y: ey, r: 14, hp: 25 + gameTime * 0.3, maxHp: 25, speed: 125, dmg: 10, xp: 6, kind: "stalker", isBoss: false, angle: 0, attackAnim: 0 });
     } else if (roll < 0.8) {
-        enemies.push({ x: ex, y: ey, r: 16, hp: 36 + gameTime * 0.4, maxHp: 36, speed: 92, dmg: 12, xp: 10, kind: "spitter", isBoss: false, angle: 0, shootCd: 2.5 });
+        enemies.push({ x: ex, y: ey, r: 16, hp: 36 + gameTime * 0.4, maxHp: 36, speed: 92, dmg: 12, xp: 10, kind: "spitter", isBoss: false, angle: 0, shootCd: 2.5, attackAnim: 0 });
     } else {
-        enemies.push({ x: ex, y: ey, r: 22, hp: 80 + gameTime * 0.8, maxHp: 80, speed: 78, dmg: 18, xp: 16, kind: "tank", isBoss: false, angle: 0 });
+        enemies.push({ x: ex, y: ey, r: 22, hp: 80 + gameTime * 0.8, maxHp: 80, speed: 78, dmg: 18, xp: 16, kind: "tank", isBoss: false, angle: 0, attackAnim: 0 });
     }
 }
 
@@ -355,15 +345,27 @@ function loop(now) {
         if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 6);
         if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt * 10);
 
+        // Перезарядка пулемёта
+        if (player.reloadTimer > 0) {
+            player.reloadTimer -= dt;
+            if (player.reloadTimer <= 0) {
+                player.reloadTimer = 0;
+                player.ammo = player.maxAmmo;
+                playSfx("door");
+            }
+        }
+
         // Движение десантника + анимация шага
         const moveLen = Math.hypot(joy.dx, joy.dy);
         if (moveLen > 0.05) {
             player.x += joy.dx * player.speed * dt;
             player.y += joy.dy * player.speed * dt;
             player.walkPhase += dt * 14 * moveLen;
+        } else {
+            player.walkPhase = 0;
         }
 
-        // Автоматическое открытие раздвижных шлюзов-дверей при подходе
+        // Автоматическое открытие раздвижных шлюзов-дверей
         for (const d of doors) {
             const dcx = d.x + d.w / 2, dcy = d.y + d.h / 2;
             const near = Math.hypot(player.x - dcx, player.y - dcy) < 115;
@@ -380,13 +382,13 @@ function loop(now) {
             }
         }
 
-        // Столкновения игрока со стенами и препятствиями
+        // Столкновения игрока со стенами
         for (const obs of obstacles) {
             const res = resolveCircleRect(player.x, player.y, player.r, obs.x, obs.y, obs.w, obs.h);
             player.x = res.x; player.y = res.y;
         }
 
-        // Подбор секретных дата-падов с записками экипажа
+        // Подбор секретных дата-падов
         for (const pad of dataPads) {
             if (!pad.read && Math.hypot(player.x - pad.x, player.y - pad.y) < 34) {
                 pad.read = true;
@@ -410,10 +412,12 @@ function loop(now) {
         else if (moveLen > 0.05) player.angle = Math.atan2(joy.dy, joy.dx);
 
         player.fireTimer -= dt;
-        if (player.fireTimer <= 0 && nearest) {
+        if (player.fireTimer <= 0 && nearest && player.reloadTimer <= 0) {
             player.fireTimer = player.fireRate;
             player.recoil = 1;
             player.muzzleFlash = 1;
+            player.ammo -= 1;
+            if (player.ammo <= 0) player.reloadTimer = player.reloadTime;
             playSfx("shoot");
             const spread = player.weaponId === "shotgun" ? 0.16 : 0.11;
             const startAng = player.angle - ((player.bulletsCount - 1) * spread) / 2;
@@ -438,7 +442,7 @@ function loop(now) {
             spawnEnemy(true);
         }
 
-        // Полёт пуль, попадания в стены, бочки и врагов
+        // Полёт пуль
         for (let i = bullets.length - 1; i >= 0; i--) {
             const b = bullets[i];
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
@@ -456,10 +460,10 @@ function loop(now) {
             }
             if (hitWall) { bullets.splice(i, 1); continue; }
 
-                        for (let j = enemies.length - 1; j >= 0; j--) {
+            for (let j = enemies.length - 1; j >= 0; j--) {
                 const e = enemies[j];
                 if (b.hitIds.includes(e)) continue;
-                if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 6) {
+                                if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 6) {
                     e.hp -= b.dmg;
                     b.hitIds.push(e);
                     spawnParticles(b.x, b.y, "#00f0ff", 4);
@@ -478,9 +482,12 @@ function loop(now) {
             }
         }
 
-        // Враги, кислотные плевки и столкновения со стенами
+        // Враги, анимации атак, плевки и столкновения
         for (const e of enemies) {
             e.angle = Math.atan2(player.y - e.y, player.x - e.x);
+            if (e.attackAnim > 0) e.attackAnim = Math.max(0, e.attackAnim - dt);
+            if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r + 18) e.attackAnim = 0.25;
+
             e.x += Math.cos(e.angle) * e.speed * dt;
             e.y += Math.sin(e.angle) * e.speed * dt;
 
@@ -493,6 +500,7 @@ function loop(now) {
                 e.shootCd -= dt;
                 if (e.shootCd <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < 380) {
                     e.shootCd = e.isBoss ? 1.8 : 3.2;
+                    e.attackAnim = 0.35;
                     enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(e.angle) * 260, vy: Math.sin(e.angle) * 260, life: 1.6 });
                 }
             }
@@ -631,7 +639,7 @@ function loop(now) {
 
     if (gameState !== "menu" && window.VoidArt) {
         const px = player.x - camX, py = player.y - camY;
-        VoidArt.drawMarine(ctx, px, py, player.angle, player.walkPhase, player.recoil, player.weaponId);
+        VoidArt.drawMarine(ctx, px, py, player.angle, player.walkPhase, player.recoil, player.weaponId, player.reloadTimer / player.reloadTime);
 
         for (let d = 0; d < player.orbitDrones; d++) {
             const da = gameTime * 3.8 + (d * (Math.PI * 2 / player.orbitDrones));
